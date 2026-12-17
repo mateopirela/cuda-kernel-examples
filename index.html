@@ -1,0 +1,2542 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>CUDA kernel examples</title>
+<meta name="claude:search" content="Eight PyTorch modules shown next to the CUDA kernels that replace them, with the time of each version on an NVIDIA L40S. Readers compare the bars, open the full kernel code and copy it. Also lists how each kernel was checked and what was left out. A gallery or portfolio of GPU kernel optimization samples.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#16191c);--panel:light-dark(#d5dbe0,#23282d);--ink:light-dark(#0c0e10,#f1f3f5);--soft:light-dark(#4a5259,#aab3bb);--line:light-dark(#b9c1c8,#3a4148);--base:light-dark(#0c0e10,#c9d0d6);--red:light-dark(#e8251a,#ff5246);--code:light-dark(#eef1f3,#1d2226)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,60px) max(5vw,16px)}.in{max-width:1240px;margin:0 auto}
+h1,h2,h3,.big,.x{font-family:"Inter Tight",Inter,system-ui,sans-serif;font-weight:600;letter-spacing:-.02em}
+h1{font-size:clamp(32px,4.4vw,50px);line-height:1.05;margin:0 0 16px;text-wrap:balance}h2{font-size:clamp(26px,3vw,36px);line-height:1.1;margin:0 0 14px}h3{font-size:24px;line-height:1.15;margin:0 0 6px}
+p{margin:0 0 12px;max-width:66ch}a{color:inherit}a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.top{background:var(--panel)}.top .in{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:clamp(24px,4vw,60px)}
+.read{display:flex;flex-direction:column;justify-content:space-between;gap:28px}.big{font-size:clamp(64px,8.6vw,118px);line-height:.92;letter-spacing:-.05em}.read p:last-child{margin:14px 0 0}
+.key{display:flex;gap:20px;font-size:14px;margin-bottom:6px}.key i{display:inline-block;width:22px;height:9px;border-radius:0 4px 4px 0;margin-right:7px;background:var(--base)}.key .r i{background:var(--red)}
+.strip{display:grid;grid-template-columns:minmax(0,1fr) 74px;gap:4px 16px;align-items:center;padding:10px 0;border-top:1px solid var(--line);text-decoration:none}.strip:hover b{text-decoration:underline}
+.strip b{font-weight:600;display:block;line-height:1.3}.x{font-size:27px;text-align:right;line-height:1;font-variant-numeric:tabular-nums}
+.bar{display:flex;align-items:center;gap:8px;font-size:13px;line-height:1.2;color:var(--soft);margin-top:4px;white-space:nowrap}.bar i{height:9px;border-radius:0 4px 4px 0;background:var(--base);flex:none;min-width:3px}.bar.r i{background:var(--red)}.plot{padding-right:62px}
+article{display:grid;grid-template-columns:150px minmax(0,1fr) minmax(0,1.15fr);gap:12px 36px;padding:30px 0;border-top:1px solid var(--line);scroll-margin-top:12px}
+article .x{text-align:left;font-size:46px}.sub{color:var(--soft);font-size:14px;margin:0 0 12px}.lim{border:0;font-size:15px;color:var(--soft);margin:0}
+pre{margin:0;background:var(--code);padding:14px 16px;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-x:auto;tab-size:4}
+details{margin-top:10px}summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;text-decoration:underline;text-underline-offset:3px}details pre{max-height:460px;overflow:auto}
+button{font:600 15px Inter,system-ui,sans-serif;min-height:44px;padding:0 18px;border:1px solid var(--ink);background:none;color:inherit;cursor:pointer;margin:0 0 10px}button:hover{background:var(--ink);color:var(--bg)}
+.all{background:var(--panel)}
+.checks{display:grid;grid-template-columns:150px minmax(0,1fr);margin:0}.checks dt,.checks dd{border-top:1px solid var(--line);padding:14px 0;margin:0}.checks dt{font-weight:600}.checks dd{max-width:none}
+footer{font-size:14px;color:var(--soft)}
+@media(max-width:860px){article{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){.top .in{grid-template-columns:minmax(0,1fr)}.checks{grid-template-columns:minmax(0,1fr)}.checks dt{padding-bottom:0}.checks dd{border:0;padding-top:2px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style></head><body>
+<header class="band top"><div class="in"><div class="read"><div><h1>Eight PyTorch modules, before and after</h1>
+<p>An AI agent rewrote each module as a CUDA kernel, the code that runs on the GPU. The output is the same and nobody edited the kernels afterwards.</p>
+<p>The modules come from a public benchmark.</p></div>
+<div><div class="big">2.8x to 14.7x</div><p>Faster than PyTorch on an NVIDIA L40S.</p></div></div>
+<div><div class="key"><span><i></i>PyTorch</span><span class="r"><i></i>Our kernel</span></div><a class="strip" href="#patch-similarity"><span class="plot"><b>Patch similarity between two images</b><span class="bar"><i style="width:100%"></i>2.94 ms</span><span class="bar r"><i style="width:6.8%"></i>0.199 ms</span></span><span class="x">14.7x</span></a><a class="strip" href="#positive-upper-triangle"><span class="plot"><b>Positive values above the diagonal</b><span class="bar"><i style="width:100%"></i>3.50 ms</span><span class="bar r"><i style="width:8.3%"></i>0.292 ms</span></span><span class="x">11.0x</span></a><a class="strip" href="#kl-cross-entropy-loss"><span class="plot"><b>KL divergence plus cross-entropy</b><span class="bar"><i style="width:100%"></i>4.22 ms</span><span class="bar r"><i style="width:10.7%"></i>0.452 ms</span></span><span class="x">9.0x</span></a><a class="strip" href="#stack-scatter-sigmoid"><span class="plot"><b>Stack, scatter and sigmoid</b><span class="bar"><i style="width:100%"></i>6.02 ms</span><span class="bar r"><i style="width:19.2%"></i>1.16 ms</span></span><span class="x">5.2x</span></a><a class="strip" href="#batchnorm-3d-pooling"><span class="plot"><b>Batch norm and two 3D poolings</b><span class="bar"><i style="width:100%"></i>9.35 ms</span><span class="bar r"><i style="width:26.4%"></i>2.47 ms</span></span><span class="x">3.8x</span></a><a class="strip" href="#rmsnorm-upsample"><span class="plot"><b>RMS norm and bilinear upsampling</b><span class="bar"><i style="width:100%"></i>15.3 ms</span><span class="bar r"><i style="width:27.7%"></i>4.23 ms</span></span><span class="x">3.6x</span></a><a class="strip" href="#logsoftmax-attention"><span class="plot"><b>Log-softmax and multi-head attention</b><span class="bar"><i style="width:100%"></i>1.34 ms</span><span class="bar r"><i style="width:34.1%"></i>0.458 ms</span></span><span class="x">2.9x</span></a><a class="strip" href="#embedding-groupnorm"><span class="plot"><b>Embedding, concat and group norm</b><span class="bar"><i style="width:100%"></i>3.39 ms</span><span class="bar r"><i style="width:35.1%"></i>1.19 ms</span></span><span class="x">2.8x</span></a></div></div></header>
+<main><section class="band"><div class="in"><h2>What each kernel does differently</h2><p>On the right is the PyTorch code that was replaced. Open the kernel to read all of it.</p><article id="patch-similarity"><div class="x">14.7x</div><div><h3>Patch similarity between two images</h3><p class="sub">Two batches of 16 images, 3 x 512 x 512. 2.94&nbsp;ms to 0.199&nbsp;ms.</p><p>Cuts both images into overlapping 3 x 3 patches and measures how similar they are.</p><p>PyTorch first copies every patch of both images into new tensors. The kernel reads the pixels straight from the images and never builds the patches.</p><p class="lim">Limit: takes float32 inputs only.</p></div><div><pre>def forward(self, x1, x2):
+    x1_unfolded = self.unfold(x1)
+    x2_unfolded = self.unfold(x2)
+    x1_unfolded = x1_unfolded.view(x1.shape[0], x1.shape[1], -1, x1_unfolded.shape[1] // (x1.shape[1]))
+    x2_unfolded = x2_unfolded.view(x2.shape[0], x2.shape[1], -1, x2_unfolded.shape[1] // (x2.shape[1]))
+    similarity = F.cosine_similarity(x1_unfolded, x2_unfolded, dim=1)
+    output = torch.einsum(self.einsum_equation, similarity)
+    return output</pre><details><summary>Read the kernel, 296 lines</summary><button type="button" class="copy">Copy kernel</button><pre>import torch
+import torch.nn as nn
+from torch.utils.cpp_extension import load_inline
+
+_CPP_SRC = r&quot;&quot;&quot;
+#include &lt;torch/extension.h&gt;
+
+void cs_unfold(torch::Tensor x1, torch::Tensor x2, torch::Tensor out,
+               int64_t KH, int64_t KW, int64_t SH, int64_t SW,
+               int64_t PH, int64_t PW, int64_t flags, double eps,
+               int64_t sb, int64_t si, int64_t sk);
+&quot;&quot;&quot;
+
+_CUDA_SRC = r&quot;&quot;&quot;
+#include &lt;torch/extension.h&gt;
+#include &lt;ATen/cuda/CUDAContext.h&gt;
+#include &lt;c10/cuda/CUDAException.h&gt;
+#include &lt;cuda_runtime.h&gt;
+
+#define THREAD_TARGET 256
+
+// Exact unsigned div/mod from a float reciprocal estimate.  When every
+// dividend is below 2^24 the float conversion is exact, so the estimate is
+// within one of the true quotient and one correction step is exact.  The
+// products q*d and (q+1)*d stay below 2^25 whenever n,d &lt; 2^24, so 32-bit
+// arithmetic is safe here.
+__device__ __forceinline__ unsigned uvdivmod(unsigned n, unsigned d, float inv,
+                                             bool fast, unsigned* rem) {
+    unsigned q;
+    if (fast) {
+        q = (unsigned)((float)n * inv);
+        if (q * d &gt; n) --q;
+        else if ((q + 1) * d &lt;= n) ++q;
+    } else {
+        q = n / d;
+    }
+    *rem = n - q * d;
+    return q;
+}
+
+// One thread evaluates one element t of the similarity tensor seen by the
+// reference: with t&#x27; = q*L + l (kernel position q, unfold block l) the
+// &quot;viewed&quot; tensor index is (i, k) = (t / K, t % K).  When axis 2 is reduced
+// away, K consecutive threads form one output element and are combined in
+// shared memory.
+__global__ void cs_kernel(const float* __restrict__ x1,
+                          const float* __restrict__ x2,
+                          float* __restrict__ out,
+                          const int C, const int H, const int W,
+                          const int KW, const int K, const int NG,
+                          const int SH, const int SW, const int PH, const int PW,
+                          const int OW, const int L, const int TK,
+                          const float eps,
+                          const float invL, const float invOW, const float invKW,
+                          const float invK, const bool fast,
+                          const long long sb, const long long si, const long long sk,
+                          const int flags)
+{
+    extern __shared__ float sh[];
+
+    const int b = (int)blockIdx.y;
+    const int tid = (int)threadIdx.x;
+    const int ntp = NG * K;                 // active threads per block
+    const int t = (int)blockIdx.x * ntp + tid;
+    const bool inblk = (tid &lt; ntp);
+    const bool valid = inblk &amp;&amp; (t &lt; TK);
+
+    float S = 0.0f;
+
+    if (valid) {
+        unsigned l, kw, ow;
+        const unsigned q  = uvdivmod((unsigned)t, (unsigned)L, invL, fast, &amp;l);
+        const unsigned kh = uvdivmod(q, (unsigned)KW, invKW, fast, &amp;kw);
+        const unsigned oh = uvdivmod(l, (unsigned)OW, invOW, fast, &amp;ow);
+
+        const int r = (int)oh * SH - PH + (int)kh;
+        const int col = (int)ow * SW - PW + (int)kw;
+
+        if ((unsigned)r &lt; (unsigned)H &amp;&amp; (unsigned)col &lt; (unsigned)W) {
+            const long long cs = (long long)H * (long long)W;
+            const long long base = (((long long)b * (long long)C) * cs)
+                                 + (long long)r * (long long)W + (long long)col;
+            const float* p1 = x1 + base;
+            const float* p2 = x2 + base;
+            float dot = 0.0f, na = 0.0f, nb = 0.0f;
+            if (C == 3) {
+                const float a0 = __ldg(p1);
+                const float a1 = __ldg(p1 + cs);
+                const float a2 = __ldg(p1 + 2 * cs);
+                const float c0 = __ldg(p2);
+                const float c1 = __ldg(p2 + cs);
+                const float c2 = __ldg(p2 + 2 * cs);
+                dot = fmaf(a0, c0, fmaf(a1, c1, a2 * c2));
+                na  = fmaf(a0, a0, fmaf(a1, a1, a2 * a2));
+                nb  = fmaf(c0, c0, fmaf(c1, c1, c2 * c2));
+            } else {
+                for (int c = 0; c &lt; C; ++c) {
+                    const float a = __ldg(p1 + (long long)c * cs);
+                    const float v = __ldg(p2 + (long long)c * cs);
+                    dot += a * v;
+                    na  += a * a;
+                    nb  += v * v;
+                }
+            }
+            // dot / max(sqrt(na)*sqrt(nb), eps) == dot / sqrt(max(na*nb, eps^2))
+            S = dot * rsqrtf(fmaxf(na * nb, eps * eps));
+        }
+    }
+
+    const int keepB = flags &amp; 1;
+    const int keepI = (flags &gt;&gt; 1) &amp; 1;
+    const int keepK = (flags &gt;&gt; 2) &amp; 1;
+
+    if (keepK != 0) {
+        if (valid) {
+            unsigned ki;
+            const unsigned idx_i = uvdivmod((unsigned)t, (unsigned)K, invK, fast, &amp;ki);
+            long long off = 0;
+            if (keepB) off += (long long)b * sb;
+            if (keepI) off += (long long)idx_i * si;
+            off += (long long)ki * sk;
+            if (keepB &amp;&amp; keepI) out[off] = S;
+            else atomicAdd(out + off, S);
+        }
+    } else {
+        // ntp is a multiple of K and block starts are multiples of ntp, so no
+        // group of K ever straddles two blocks; thread tid&lt;K leads group tid.
+        if (inblk) sh[tid] = S;
+        __syncthreads();
+        const int g = (int)blockIdx.x * NG + tid;
+        if (tid &lt; NG &amp;&amp; g &lt; L) {
+            float gs = 0.0f;
+            const int base = tid * K;
+            for (int j = 0; j &lt; K; ++j) gs += sh[base + j];
+            long long off = 0;
+            if (keepB) off += (long long)b * sb;
+            if (keepI) off += (long long)g * si;
+            if (keepB &amp;&amp; keepI) out[off] = gs;
+            else atomicAdd(out + off, gs);
+        }
+    }
+}
+
+void cs_unfold(torch::Tensor x1, torch::Tensor x2, torch::Tensor out,
+               int64_t KH, int64_t KW, int64_t SH, int64_t SW,
+               int64_t PH, int64_t PW, int64_t flags, double eps,
+               int64_t sb, int64_t si, int64_t sk) {
+    TORCH_CHECK(x1.dim() == 4 &amp;&amp; x2.dim() == 4, &quot;cs_unfold requires 4D inputs&quot;);
+    TORCH_CHECK(x1.scalar_type() == at::kFloat &amp;&amp; x2.scalar_type() == at::kFloat,
+                &quot;cs_unfold requires float32 inputs&quot;);
+    TORCH_CHECK(x1.is_cuda() &amp;&amp; x2.is_cuda() &amp;&amp; out.is_cuda(),
+                &quot;cs_unfold requires CUDA tensors&quot;);
+    TORCH_CHECK(x1.sizes() == x2.sizes(), &quot;cs_unfold requires identical input shapes&quot;);
+    TORCH_CHECK(out.is_contiguous(), &quot;cs_unfold requires a contiguous output&quot;);
+
+    const int B = (int)x1.size(0);
+    const int C = (int)x1.size(1);
+    const int H = (int)x1.size(2);
+    const int W = (int)x1.size(3);
+    const int KHv = (int)KH, KWv = (int)KW;
+    const int SHv = (int)SH, SWv = (int)SW;
+    const int PHv = (int)PH, PWv = (int)PW;
+    TORCH_CHECK(KHv &gt; 0 &amp;&amp; KWv &gt; 0 &amp;&amp; SHv &gt; 0 &amp;&amp; SWv &gt; 0, &quot;cs_unfold: bad window/stride&quot;);
+    TORCH_CHECK(H + 2 * PHv - KHv &gt;= 0 &amp;&amp; W + 2 * PWv - KWv &gt;= 0,
+                &quot;cs_unfold: window larger than input&quot;);
+
+    const int OH = (H + 2 * PHv - KHv) / SHv + 1;
+    const int OW = (W + 2 * PWv - KWv) / SWv + 1;
+    const int L = OH * OW;
+    const int K = KHv * KWv;
+    const long long TK = (long long)L * (long long)K;
+    TORCH_CHECK(TK &lt; 2147483647LL, &quot;cs_unfold: problem too large&quot;);
+
+    int ngroups = THREAD_TARGET / K;
+    if (ngroups &lt; 1) ngroups = 1;
+    const int ntp = ngroups * K;
+    int nthreads = ((ntp + 31) / 32) * 32;
+    TORCH_CHECK(nthreads &lt;= 1024, &quot;cs_unfold: kernel axis too large for one block&quot;);
+    const long long nblk = ((long long)L + ngroups - 1) / ngroups;
+    TORCH_CHECK(nblk &gt; 0 &amp;&amp; nblk &lt; 2147483647LL &amp;&amp; (long long)B &lt; 65536,
+                &quot;cs_unfold: grid too large&quot;);
+
+    const bool fast = (TK &lt; (1LL &lt;&lt; 24));
+    const float invL = 1.0f / (float)L;
+    const float invOW = 1.0f / (float)OW;
+    const float invKW = 1.0f / (float)KWv;
+    const float invK = 1.0f / (float)K;
+
+    cudaStream_t stream = at::cuda::getCurrentCUDAStream();
+    dim3 grid((unsigned)nblk, (unsigned)B);
+    cs_kernel&lt;&lt;&lt;grid, nthreads, (size_t)nthreads * sizeof(float), stream&gt;&gt;&gt;(
+        x1.data_ptr&lt;float&gt;(), x2.data_ptr&lt;float&gt;(), out.data_ptr&lt;float&gt;(),
+        C, H, W, KWv, K, ngroups, SHv, SWv, PHv, PWv, OW, L, (int)TK,
+        (float)eps, invL, invOW, invKW, invK, fast,
+        (long long)sb, (long long)si, (long long)sk, (int)flags);
+    C10_CUDA_KERNEL_LAUNCH_CHECK();
+}
+&quot;&quot;&quot;
+
+_ext = load_inline(
+    name=&quot;fused_unfold_cossim_einsum_v8&quot;,
+    cpp_sources=_CPP_SRC,
+    cuda_sources=_CUDA_SRC,
+    functions=[&quot;cs_unfold&quot;],
+    extra_cflags=[&quot;-O3&quot;],
+    extra_cuda_cflags=[&quot;-O3&quot;],
+    verbose=False,
+)
+
+
+def _make_plan(equation, B, L, K2):
+    &quot;&quot;&quot;Parse &#x27;xyz-&gt;...&#x27; for the similarity tensor of shape (B, L, K2):
+    axis 0 -&gt; batch, axis 1 -&gt; the &#x27;i&#x27; axis (t/K), axis 2 -&gt; the &#x27;k&#x27; axis (t%K).
+    Returns (shape, flags, stride_b, stride_i, stride_k) where a set flag bit
+    means that axis is kept, an unset bit means it is reduced away.&quot;&quot;&quot;
+    s = equation.replace(&quot; &quot;, &quot;&quot;)
+    parts = s.split(&quot;-&gt;&quot;)
+    if len(parts) != 2:
+        raise ValueError(&quot;unsupported einsum equation: %r&quot; % (equation,))
+    lhs, rhs = parts[0], parts[1]
+    if len(lhs) != 3 or len(set(lhs)) != 3:
+        raise ValueError(&quot;unsupported einsum equation: %r&quot; % (equation,))
+    if len(set(rhs)) != len(rhs) or any(c not in lhs for c in rhs):
+        raise ValueError(&quot;unsupported einsum equation: %r&quot; % (equation,))
+
+    idx = {lhs[0]: 0, lhs[1]: 1, lhs[2]: 2}
+    keep = [idx[c] for c in rhs]
+
+    dims = (B, L, K2)
+    strides = [0, 0, 0]
+    acc = 1
+    for a in reversed(keep):
+        strides[a] = acc
+        acc *= dims[a]
+    shape = tuple(dims[a] for a in keep)
+
+    flags = 0
+    if 0 in keep:
+        flags |= 1
+    if 1 in keep:
+        flags |= 2
+    if 2 in keep:
+        flags |= 4
+    return shape, flags, strides[0], strides[1], strides[2]
+
+
+class ModelNew(nn.Module):
+    def __init__(self, kernel_size, stride, padding, einsum_equation):
+        super().__init__()
+        self.einsum_equation = einsum_equation
+        self.kernel_size = kernel_size
+        self.stride = stride
+        self.padding = padding
+        self._plans = {}
+
+    def forward(self, x1, x2):
+        a1 = x1.contiguous()
+        a2 = x2.contiguous()
+
+        B = a1.shape[0]
+        C = a1.shape[1]
+        H = a1.shape[2]
+        W = a1.shape[3]
+
+        if isinstance(self.kernel_size, int):
+            KH = KW = self.kernel_size
+        else:
+            KH, KW = self.kernel_size
+        if isinstance(self.stride, int):
+            SH = SW = self.stride
+        else:
+            SH, SW = self.stride
+        if isinstance(self.padding, int):
+            PH = PW = self.padding
+        else:
+            PH, PW = self.padding
+
+        OH = (H + 2 * PH - KH) // SH + 1
+        OW = (W + 2 * PW - KW) // SW + 1
+        L = OH * OW
+        K = KH * KW
+
+        key = (B, L, K)
+        plan = self._plans.get(key)
+        if plan is None:
+            plan = _make_plan(self.einsum_equation, B, L, K)
+            self._plans[key] = plan
+        shape, flags, sb, si, sk = plan
+
+        if (flags &amp; 3) == 3:
+            out = torch.empty(shape, device=a1.device, dtype=a1.dtype)
+        else:
+            out = torch.zeros(shape, device=a1.device, dtype=a1.dtype)
+
+        _ext.cs_unfold(a1, a2, out, KH, KW, SH, SW, PH, PW, flags, 1e-8, sb, si, sk)
+        return out
+</pre></details></div></article><article id="positive-upper-triangle"><div class="x">11.0x</div><div><h3>Positive values above the diagonal</h3><p class="sub">16 images, 3 x 1024 x 1024. 3.50&nbsp;ms to 0.292&nbsp;ms.</p><p>Pads each image by reflection, keeps the upper triangle and returns the positive values in order.</p><p>PyTorch does this in four steps over full tensors. The kernel does it in one pass and skips everything below the diagonal.</p><p class="lim">Limit: reserves memory for the largest possible result, then returns the part that was used.</p></div><div><pre>def forward(self, x):
+    x = self.reflection_pad(x)
+    x = torch.triu(x)
+    x = torch.masked_select(x, x &gt; 0)
+    return x</pre><details><summary>Read the kernel, 467 lines</summary><button type="button" class="copy">Copy kernel</button><pre>import torch
+import torch.nn as nn
+from torch.utils.cpp_extension import load_inline
+
+_CPP_SRC = r&quot;&quot;&quot;
+#include &lt;torch/extension.h&gt;
+torch::Tensor fused_reflect_triu_sel(torch::Tensor x, int64_t pl, int64_t pr, int64_t pt, int64_t pb);
+&quot;&quot;&quot;
+
+_CUDA_SRC = r&quot;&quot;&quot;
+#include &lt;torch/extension.h&gt;
+#include &lt;ATen/cuda/CUDAContext.h&gt;
+#include &lt;cuda_runtime.h&gt;
+#include &lt;algorithm&gt;
+
+static int* pinned_count_slot() {
+    static int* slot = nullptr;
+    if (slot == nullptr) {
+        if (cudaHostAlloc((void**)&amp;slot, sizeof(int), cudaHostAllocDefault) != cudaSuccess) {
+            cudaGetLastError();
+            slot = nullptr;
+        }
+    }
+    return slot;
+}
+
+// Reflection index; valid PyTorch reflection padding implies one reflection.
+__device__ __forceinline__ int reflecti(int i, int n) {
+    if (i &gt;= n) i = 2 * (n - 1) - i;
+    else if (i &lt; 0) i = -i;
+    return i;
+}
+
+// ---------------------------------------------------------------------------
+// Single fused pass: reflection pad + triu (skip w&lt;h entirely) + &gt;0 test +
+// stream compaction.  One warp per padded row; surviving values are compacted
+// into the warp&#x27;s private dynamic-shared-memory slice.  The block&#x27;s global
+// output offset is resolved with a decoupled look-back whose spin/flag reads
+// are processed four blocks at a time (group-parallel) to keep the dependent
+// chain short.  x is read exactly once; the result is written exactly once.
+// ---------------------------------------------------------------------------
+template &lt;int K&gt;
+__global__ void __launch_bounds__(K * 32)
+rs_kernel(const float *__restrict__ x,
+          float *__restrict__ out,
+          int *__restrict__ parr,   // partial count per block (state 1)
+          int *__restrict__ iarr,   // inclusive prefix count per block (state 2)
+          int *__restrict__ sarr,   // 0 = none, 1 = partial, 2 = inclusive
+          long long R, long long OH, int OW, int H, int W,
+          int pl, int pt)
+{
+    extern __shared__ float smem[];
+    __shared__ int wcap[K];
+    __shared__ int wcnt[K];
+    __shared__ int sbase_sh;
+
+    const int b    = (int)blockIdx.x;
+    const int tid  = threadIdx.x;
+    const int lane = tid &amp; 31;
+    const int q    = tid &gt;&gt; 5;
+    const unsigned lt = (1u &lt;&lt; lane) - 1u;
+
+    // This block owns padded rows [b*K, b*K+K); warp q owns row b*K+q.
+    long long rb  = (long long)b * (long long)K;
+    long long nc0 = rb / OH;
+    int h0 = (int)(rb - nc0 * OH);
+
+    int hq = h0 + q;
+    long long ncl = nc0;
+    while (hq &gt;= OH) { hq -= (int)OH; ++ncl; }
+
+    const bool active = (rb + (long long)q &lt; R);
+
+    // Structural maximum number of elements kept by triu in this row.
+    int capq = 0;
+    if (active) {
+        long long n = (long long)OW - (long long)hq;
+        if (n &gt; 0) capq = (n &gt; (long long)OW) ? OW : (int)n;
+    }
+    if (lane == 0) wcap[q] = capq;
+    __syncthreads();
+
+    int rbase = 0;
+    for (int i = 0; i &lt; q; ++i) rbase += wcap[i];
+
+    int wb = 0;
+    if (active) {
+        const int iy = reflecti(hq - pt, H);
+        const float *__restrict__ row =
+            x + (ncl * (long long)H + (long long)iy) * (long long)W;
+
+        // Stream 8 independent loads per lane; never touch w &lt; h.
+        for (int w0 = hq; w0 &lt; OW; w0 += 256) {
+            float v[8];
+            unsigned m[8];
+            #pragma unroll
+            for (int j = 0; j &lt; 8; ++j) {
+                const int ww = w0 + lane + 32 * j;
+                float val = 0.f;
+                if (ww &lt; OW) val = __ldcs(row + reflecti(ww - pl, W));
+                v[j] = val;
+                m[j] = __ballot_sync(0xffffffffu, val &gt; 0.f);
+            }
+            int acc = 0;
+            #pragma unroll
+            for (int j = 0; j &lt; 8; ++j) {
+                if (v[j] &gt; 0.f)
+                    smem[rbase + wb + acc + __popc(m[j] &amp; lt)] = v[j];
+                acc += __popc(m[j]);
+            }
+            wb += acc;
+        }
+    }
+
+    if (lane == 0) wcnt[q] = wb;
+    __syncthreads();
+
+    if (tid == 0) {
+        int blockcnt = 0;
+        #pragma unroll
+        for (int i = 0; i &lt; K; ++i) blockcnt += wcnt[i];
+
+        parr[b] = blockcnt;
+        __threadfence();
+        sarr[b] = 1;
+
+        // Exclusive prefix over all predecessor blocks, stopping at the first
+        // inclusive one.  Flag/label reads are issued for four blocks at a
+        // time so the dependent latency chain shrinks ~4x.
+        int prefix = 0;
+        for (int g = (b - 1) &amp; ~3; g &gt;= 0; g -= 4) {
+            int f0 = *(volatile int *)(sarr + g);
+            int f1 = (g + 1 &lt; b) ? *(volatile int *)(sarr + g + 1) : 1;
+            int f2 = (g + 2 &lt; b) ? *(volatile int *)(sarr + g + 2) : 1;
+            int f3 = (g + 3 &lt; b) ? *(volatile int *)(sarr + g + 3) : 1;
+            bool ok = (f0 != 0) &amp;&amp; ((g + 1 &gt;= b) || f1 != 0) &amp;&amp;
+                      ((g + 2 &gt;= b) || f2 != 0) &amp;&amp; ((g + 3 &gt;= b) || f3 != 0);
+            while (!ok) {
+                f0 = *(volatile int *)(sarr + g);
+                f1 = (g + 1 &lt; b) ? *(volatile int *)(sarr + g + 1) : 1;
+                f2 = (g + 2 &lt; b) ? *(volatile int *)(sarr + g + 2) : 1;
+                f3 = (g + 3 &lt; b) ? *(volatile int *)(sarr + g + 3) : 1;
+                ok = (f0 != 0) &amp;&amp; ((g + 1 &gt;= b) || f1 != 0) &amp;&amp;
+                     ((g + 2 &gt;= b) || f2 != 0) &amp;&amp; ((g + 3 &gt;= b) || f3 != 0);
+            }
+            __threadfence();
+
+            // Scan top-down; the first inclusive entry ends the walk.
+            bool stopped = false;
+            int acc = 0;
+            if (g + 3 &lt; b) {
+                if (f3 == 2) { prefix += *(volatile int *)(iarr + g + 3); stopped = true; }
+                else acc += *(volatile int *)(parr + g + 3);
+            }
+            if (!stopped &amp;&amp; g + 2 &lt; b) {
+                if (f2 == 2) { prefix += acc + *(volatile int *)(iarr + g + 2); stopped = true; }
+                else acc += *(volatile int *)(parr + g + 2);
+            }
+            if (!stopped &amp;&amp; g + 1 &lt; b) {
+                if (f1 == 2) { prefix += acc + *(volatile int *)(iarr + g + 1); stopped = true; }
+                else acc += *(volatile int *)(parr + g + 1);
+            }
+            if (!stopped &amp;&amp; g + 0 &lt; b) {
+                if (f0 == 2) { prefix += acc + *(volatile int *)(iarr + g); stopped = true; }
+                else acc += *(volatile int *)(parr + g);
+            }
+            if (!stopped) prefix += acc;
+            if (stopped) break;
+        }
+
+        sbase_sh = prefix;
+        iarr[b] = prefix + blockcnt;
+        __threadfence();
+        sarr[b] = 2;
+    }
+    __syncthreads();
+
+    // The only global write of the pipeline: shared -&gt; output, in order.
+    const int sbase = sbase_sh;
+    int obase = 0;
+    for (int i = 0; i &lt; q; ++i) obase += wcnt[i];
+    const int cntq = wcnt[q];
+    const float *__restrict__ src = smem + rbase;
+    float *__restrict__ dst = out + (long long)sbase + obase;
+    for (int i = lane; i &lt; cntq; i += 32) __stcs(dst + i, src[i]);
+}
+
+// ---------------------------------------------------------------------------
+// Two-pass fallback for outputs too wide to stage in one block&#x27;s shared memory.
+// ---------------------------------------------------------------------------
+#define NT2 256
+#define NW2 (NT2 / 32)
+#define MAXB 2048
+
+__global__ void __launch_bounds__(NT2)
+compact_kernel(const float *__restrict__ x, float *__restrict__ scratch,
+               int *__restrict__ counts, int *__restrict__ total,
+               long long R, int B, int OH, int OW, int Cstr,
+               int H, int W, int pl, int pt)
+{
+    const int b = (int)blockIdx.x;
+    const long long r0 = (long long)b * R / B;
+    const long long r1 = (long long)(b + 1) * R / B;
+    float *__restrict__ dst = scratch + (long long)b * Cstr;
+    const int tid  = threadIdx.x;
+    const int lane = tid &amp; 31;
+    const int wid  = tid &gt;&gt; 5;
+    __shared__ int warpSums[2][NW2];
+
+    int local = 0;
+    long long nc = r0 / OH;
+    int h = (int)(r0 - nc * OH);
+    const long long hw = (long long)H * (long long)W;
+    int tile = 0;
+
+    for (long long r = r0; r &lt; r1; ++r) {
+        const int iy = reflecti(h - pt, H);
+        const float *__restrict__ row = x + nc * hw + (long long)iy * (long long)W;
+        for (int wt = h; wt &lt; OW; wt += NT2) {
+            const int p = tile &amp; 1;
+            const int w = wt + tid;
+            bool cond = false;
+            float val = 0.f;
+            if (w &lt; OW) { val = __ldcs(row + reflecti(w - pl, W)); cond = val &gt; 0.f; }
+            const unsigned m = __ballot_sync(0xffffffffu, cond);
+            if (lane == 0) warpSums[p][wid] = __popc(m);
+            __syncthreads();
+            int wb = 0, tot = 0;
+            #pragma unroll
+            for (int i = 0; i &lt; NW2; ++i) {
+                if (i &lt; wid) wb += warpSums[p][i];
+                tot += warpSums[p][i];
+            }
+            if (cond) __stcg(dst + local + wb + __popc(m &amp; ((1u &lt;&lt; lane) - 1u)), val);
+            local += tot;
+            ++tile;
+        }
+        ++h;
+        if (h == OH) { h = 0; ++nc; }
+    }
+    if (tid == 0) { counts[b] = local; atomicAdd(total, local); }
+}
+
+__global__ void __launch_bounds__(NT2)
+scatter_kernel(const float *__restrict__ scratch, const int *__restrict__ counts,
+               float *__restrict__ out, int B, int Cstr)
+{
+    const int b = (int)blockIdx.x;
+    const int tid = threadIdx.x;
+    __shared__ int s_counts[MAXB];
+    __shared__ int s_csum[NT2];
+
+    for (int i = tid; i &lt; B; i += NT2) s_counts[i] = counts[i];
+    __syncthreads();
+
+    const int chunk = (B + NT2 - 1) / NT2;
+    const int c0 = tid * chunk;
+    const int c1 = (c0 + chunk &lt; B) ? (c0 + chunk) : B;
+    int sum = 0;
+    for (int i = c0; i &lt; c1; ++i) sum += s_counts[i];
+    s_csum[tid] = sum;
+    __syncthreads();
+
+    const int owner = b / chunk;
+    int base = 0;
+    for (int i = 0; i &lt; owner; ++i) base += s_csum[i];
+    for (int i = owner * chunk; i &lt; b; ++i) base += s_counts[i];
+
+    const int cnt = counts[b];
+    const float *__restrict__ src = scratch + (long long)b * Cstr;
+    float *__restrict__ d = out + base;
+    for (int i = tid; i &lt; cnt; i += NT2) __stcs(d + i, __ldcg(src + i));
+}
+
+// ---------------------------------------------------------------------------
+torch::Tensor fused_reflect_triu_sel(torch::Tensor x,
+                                     int64_t pl_, int64_t pr_,
+                                     int64_t pt_, int64_t pb_) {
+    TORCH_CHECK(x.is_cuda(), &quot;input must be a CUDA tensor&quot;);
+    TORCH_CHECK(x.scalar_type() == torch::kFloat32, &quot;input must be float32&quot;);
+    TORCH_CHECK(x.dim() == 4, &quot;input must be 4D (NCHW)&quot;);
+
+    auto xc = x.contiguous();
+    const int N = (int)xc.size(0);
+    const int C = (int)xc.size(1);
+    const int H = (int)xc.size(2);
+    const int W = (int)xc.size(3);
+    const int pl = (int)pl_, pr = (int)pr_, pt = (int)pt_, pb = (int)pb_;
+
+    const long long NC = (long long)N * (long long)C;
+    const long long OH = (long long)H + pt + pb;
+    const long long OW = (long long)W + pl + pr;
+    const long long R  = NC * OH;
+    const auto opts = xc.options();
+
+    if (R &lt;= 0 || OH &lt;= 0 || OW &lt;= 0 || H &lt;= 0 || W &lt;= 0)
+        return torch::empty({0}, opts);
+
+    // Structural upper bound of triu&#x27;s kept elements (bound on the &gt;0 count).
+    const long long hmax = std::min(OH, OW);
+    const long long per_img = hmax * OW - hmax * (hmax - 1) / 2;
+    const long long bound = NC * per_img;
+    if (bound &lt;= 0) return torch::empty({0}, opts);
+
+    cudaStream_t stream = at::cuda::getCurrentCUDAStream();
+    auto props = at::cuda::getCurrentDeviceProperties();
+    const long long max_smem = (long long)props-&gt;sharedMemPerBlockOptin;
+
+    int K = 8;
+    while (K &gt; 1 &amp;&amp; (long long)K * OW * 4 &gt; max_smem) K &gt;&gt;= 1;
+    const long long smem_bytes = (long long)K * OW * 4;
+
+    if (smem_bytes &lt;= max_smem) {
+        // ---------------- single fused pass ----------------
+        const long long Bl = (R + K - 1) / K;
+        const int B = (int)Bl;
+        const int Bp = (B + 3) &amp; ~3;
+
+        torch::Tensor out = torch::empty({bound}, opts);
+        auto iopts = torch::TensorOptions().dtype(torch::kInt32).device(xc.device());
+
+        static torch::Tensor flags_buf;
+        const long long need = 3 * (long long)Bp;
+        if (!flags_buf.defined() || flags_buf.numel() &lt; need ||
+            !(flags_buf.device() == xc.device())) {
+            flags_buf = torch::empty({need}, iopts);
+        }
+        int *pp = flags_buf.data_ptr&lt;int&gt;();
+        int *ip = pp + Bp;
+        int *sp = ip + Bp;
+
+        cudaMemsetAsync(pp, 0, 3 * (size_t)Bp * sizeof(int), stream);
+
+        const float *xp = xc.data_ptr&lt;float&gt;();
+        float *op = out.data_ptr&lt;float&gt;();
+
+        #define RS_LAUNCH(KK) do { \
+            if (smem_bytes &gt; 48 * 1024) \
+                cudaFuncSetAttribute(rs_kernel&lt;KK&gt;, \
+                                     cudaFuncAttributeMaxDynamicSharedMemorySize, \
+                                     (int)smem_bytes); \
+            rs_kernel&lt;KK&gt;&lt;&lt;&lt;B, KK * 32, (size_t)smem_bytes, stream&gt;&gt;&gt;( \
+                xp, op, pp, ip, sp, R, OH, (int)OW, H, W, pl, pt); \
+        } while (0)
+        switch (K) {
+            case 8:  RS_LAUNCH(8); break;
+            case 4:  RS_LAUNCH(4); break;
+            case 2:  RS_LAUNCH(2); break;
+            default: RS_LAUNCH(1); break;
+        }
+        #undef RS_LAUNCH
+
+        cudaError_t e = cudaGetLastError();
+        TORCH_CHECK(e == cudaSuccess, &quot;kernel launch failed: &quot;, cudaGetErrorString(e));
+
+        // masked_select&#x27;s data-dependent size: one minimal 4-byte transfer.
+        int stack_total = 0;
+        int *hp = pinned_count_slot();
+        void *dst = hp ? (void *)hp : (void *)&amp;stack_total;
+        cudaMemcpyAsync(dst, ip + (B - 1), sizeof(int),
+                        cudaMemcpyDeviceToHost, stream);
+        cudaStreamSynchronize(stream);
+        const int ht = hp ? *hp : stack_total;
+        TORCH_CHECK(ht &gt;= 0 &amp;&amp; (long long)ht &lt;= bound, &quot;internal count error&quot;);
+        return out.narrow(0, 0, (long long)ht);
+    }
+
+    // ---------------- two-pass fallback (very wide outputs) ----------------
+    auto segsum = [&amp;](long long r0, long long r1) -&gt; long long {
+        long long s = 0;
+        while (r0 &lt; r1) {
+            const long long plane = r0 / OH;
+            const long long end   = std::min(r1, (plane + 1) * OH);
+            const long long h0 = r0 - plane * OH;
+            const long long h1 = end - plane * OH - 1;
+            const long long a  = std::min(h1, OW - 1);
+            if (a &gt;= h0) {
+                const long long n = a - h0 + 1;
+                s += n * OW - (a * (a + 1) - h0 * (h0 - 1)) / 2;
+            }
+            r0 = end;
+        }
+        return s;
+    };
+
+    const int B = (int)std::min&lt;long long&gt;(R, (long long)MAXB);
+    long long maxcap = 0;
+    for (int b = 0; b &lt; B; ++b) {
+        const long long r0 = (long long)b * R / B;
+        const long long r1 = (long long)(b + 1) * R / B;
+        maxcap = std::max(maxcap, segsum(r0, r1));
+    }
+    const int Cstr = (int)maxcap;
+    if (Cstr &lt;= 0) return torch::empty({0}, opts);
+
+    auto iopts = torch::TensorOptions().dtype(torch::kInt32).device(xc.device());
+    torch::Tensor counts  = torch::empty({(long long)B}, iopts);
+    torch::Tensor total   = torch::zeros({1}, iopts);
+    torch::Tensor scratch = torch::empty({(long long)B * (long long)Cstr}, opts);
+
+    compact_kernel&lt;&lt;&lt;B, NT2, 0, stream&gt;&gt;&gt;(
+        xc.data_ptr&lt;float&gt;(), scratch.data_ptr&lt;float&gt;(),
+        counts.data_ptr&lt;int&gt;(), total.data_ptr&lt;int&gt;(),
+        R, B, (int)OH, (int)OW, Cstr, H, W, pl, pt);
+
+    int stack_total = 0;
+    int *hp = pinned_count_slot();
+    void *dst = hp ? (void *)hp : (void *)&amp;stack_total;
+    cudaMemcpyAsync(dst, total.data_ptr&lt;int&gt;(), sizeof(int),
+                    cudaMemcpyDeviceToHost, stream);
+    cudaStreamSynchronize(stream);
+    const int ht = hp ? *hp : stack_total;
+    TORCH_CHECK(ht &gt;= 0 &amp;&amp; (long long)ht &lt;= bound, &quot;internal count error&quot;);
+
+    torch::Tensor out = torch::empty({(long long)ht}, opts);
+    if (ht &gt; 0) {
+        scatter_kernel&lt;&lt;&lt;B, NT2, 0, stream&gt;&gt;&gt;(
+            scratch.data_ptr&lt;float&gt;(), counts.data_ptr&lt;int&gt;(),
+            out.data_ptr&lt;float&gt;(), B, Cstr);
+        cudaError_t e = cudaGetLastError();
+        TORCH_CHECK(e == cudaSuccess, &quot;scatter launch failed: &quot;, cudaGetErrorString(e));
+    }
+    return out;
+}
+&quot;&quot;&quot;
+
+_ext = load_inline(
+    name=&quot;fused_reflect_triu_sel_v6_ext&quot;,
+    cpp_sources=_CPP_SRC,
+    cuda_sources=_CUDA_SRC,
+    functions=[&quot;fused_reflect_triu_sel&quot;],
+    extra_cflags=[&quot;-O3&quot;],
+    extra_cuda_cflags=[&quot;-O3&quot;],
+    verbose=False,
+)
+
+
+class ModelNew(nn.Module):
+    def __init__(self, padding_left, padding_right, padding_top, padding_bottom):
+        super().__init__()
+        self.padding = (int(padding_left), int(padding_right),
+                        int(padding_top), int(padding_bottom))
+
+    def forward(self, x):
+        if x.is_cuda and x.dtype == torch.float32 and x.dim() == 4:
+            return _ext.fused_reflect_triu_sel(x, *self.padding)
+        y = nn.functional.pad(x, self.padding, mode=&quot;reflect&quot;)
+        y = torch.triu(y)
+        return torch.masked_select(y, y &gt; 0)
+
+
+batch_size = 16
+height = 1024
+width = 1024
+channels = 3
+padding_left = 1
+padding_right = 2
+padding_top = 1
+padding_bottom = 2
+
+
+def get_inputs():
+    return [torch.randn(batch_size, channels, height, width)]
+
+
+def get_init_inputs():
+    return [padding_left, padding_right, padding_top, padding_bottom]
+</pre></details></div></article><article id="kl-cross-entropy-loss"><div class="x">9.0x</div><div><h3>KL divergence plus cross-entropy</h3><p class="sub">128 x 500 classes x 512 positions. 4.22&nbsp;ms to 0.452&nbsp;ms.</p><p>Computes two losses over the same predictions and combines them into one number.</p><p>Both losses need a softmax over the classes. The kernel reads the predictions and the targets once and gets both losses from that single pass.</p><p class="lim">Limit: returns the loss value without gradients, so it serves evaluation and not training.</p></div><div><pre>def forward(self, input, target, target_labels):
+    kl_loss = self.kl_div_loss(F.log_softmax(input, dim=1), F.softmax(target, dim=1))
+    ce_loss = self.cross_entropy_loss(input, target_labels)
+    combined_loss = kl_loss + ce_loss
+    remainder_loss = torch.remainder(combined_loss, self.scaling_factor)
+    return remainder_loss</pre><details><summary>Read the kernel, 326 lines</summary><button type="button" class="copy">Copy kernel</button><pre>import torch
+import torch.nn as nn
+from torch.utils.cpp_extension import load_inline
+
+_cpp_src = &quot;torch::Tensor fused_loss(torch::Tensor input, torch::Tensor target, torch::Tensor labels, torch::Tensor acc, double scaling);&quot;
+
+_cuda_src = r&quot;&quot;&quot;
+#include &lt;torch/extension.h&gt;
+#include &lt;ATen/cuda/CUDAContext.h&gt;
+#include &lt;cuda_runtime.h&gt;
+#include &lt;cstdint&gt;
+
+#define NSLOT 32
+#define TPF 512   // streaming kernel: one batch row per block, up to 512 columns
+#define TPG 256   // generic fallback kernel
+#define UNR 4
+
+// ---------------------------------------------------------------------------
+// Fast path. One block per batch element covers the full 512-wide row, so the
+// block reads its input/target slab as two long sequential streams (the rows
+// of one batch element are contiguous in memory) -&gt; best DRAM row locality.
+// Each thread owns one column and accumulates the online-softmax statistics of
+// both tensors in a single pass; chunks of UNR rows are prefetched one
+// iteration ahead (explicit double buffering) so many loads are always in
+// flight and the dependent exp/update chain never gates memory throughput.
+// ---------------------------------------------------------------------------
+__global__ void __launch_bounds__(TPF)
+kl_ce_stream_kernel(const float* __restrict__ input,
+                    const float* __restrict__ target,
+                    const int64_t* __restrict__ labels,
+                    const int C, const int L,
+                    double* __restrict__ acc)
+{
+    const int b = blockIdx.x;
+    const int l = threadIdx.x;
+    const bool act = (l &lt; L);
+    const int lc = act ? l : 0;   // clamp keeps out-of-range threads in-bounds
+
+    const int64_t st = (int64_t)L;
+    const float* ip = input + ((int64_t)b * (int64_t)C) * st + (int64_t)lc;
+    const float* tp = target + ((int64_t)b * (int64_t)C) * st + (int64_t)lc;
+    const int lbl = act ? (int)labels[(int64_t)b * st + (int64_t)lc] : -1;
+
+    float mx[UNR], sx[UNR], mt[UNR], sg[UNR], ug[UNR];
+#pragma unroll
+    for (int k = 0; k &lt; UNR; ++k) {
+        mx[k] = -INFINITY; sx[k] = 0.f; mt[k] = -INFINITY; sg[k] = 0.f; ug[k] = 0.f;
+    }
+    float xlab = 0.f;
+
+    float cv[UNR], ct[UNR];
+#pragma unroll
+    for (int k = 0; k &lt; UNR; ++k) {           // prologue: chunk 0
+        const bool ok = (k &lt; C);
+        cv[k] = ok ? ip[(int64_t)k * st] : 0.f;
+        ct[k] = ok ? tp[(int64_t)k * st] : 0.f;
+    }
+
+    for (int c = 0; c &lt; C; c += UNR) {
+        float nv[UNR], ntv[UNR];
+        const int cn = c + UNR;               // prefetch the NEXT chunk first
+#pragma unroll
+        for (int k = 0; k &lt; UNR; ++k) {
+            const bool ok = (cn + k &lt; C);
+            nv[k]  = ok ? ip[(int64_t)(cn + k) * st] : 0.f;
+            ntv[k] = ok ? tp[(int64_t)(cn + k) * st] : 0.f;
+        }
+#pragma unroll
+        for (int k = 0; k &lt; UNR; ++k) {       // then consume the CURRENT chunk
+            if (c + k &lt; C) {
+                const float x = cv[k], t = ct[k];
+                float m = fmaxf(mx[k], x);
+                sx[k] = sx[k] * __expf(mx[k] - m) + __expf(x - m);
+                mx[k] = m;
+                m = fmaxf(mt[k], t);
+                const float s = __expf(mt[k] - m);
+                const float e = __expf(t - m);
+                sg[k] = sg[k] * s + e;
+                ug[k] = ug[k] * s + e * (t - x);
+                mt[k] = m;
+                xlab = (c + k == lbl) ? x : xlab;
+            }
+        }
+#pragma unroll
+        for (int k = 0; k &lt; UNR; ++k) { cv[k] = nv[k]; ct[k] = ntv[k]; }
+    }
+
+    float Mx = mx[0], Mt = mt[0];
+#pragma unroll
+    for (int k = 1; k &lt; UNR; ++k) { Mx = fmaxf(Mx, mx[k]); Mt = fmaxf(Mt, mt[k]); }
+    float Sx = 0.f, T = 0.f, U = 0.f;
+#pragma unroll
+    for (int k = 0; k &lt; UNR; ++k) {
+        Sx += sx[k] * __expf(mx[k] - Mx);
+        const float s = __expf(mt[k] - Mt);
+        T  += sg[k] * s;
+        U  += ug[k] * s;
+    }
+
+    // KL = sum_c p*(t-x) + lse_x - lse_t   (p = softmax(target), batchmean divisor later)
+    // CE = lse_x - x[label]                (mean divisor later)
+    double kl = 0.0, ce = 0.0;
+    if (act) {
+        const double lse_x = (double)Mx + (double)logf(Sx);
+        const double lse_t = (double)Mt + (double)logf(T);
+        kl = (double)U / (double)T + lse_x - lse_t;
+        ce = lse_x - (double)xlab;
+    }
+
+    __shared__ double sh[2 * TPF];
+    sh[threadIdx.x] = kl;
+    sh[TPF + threadIdx.x] = ce;
+    __syncthreads();
+#pragma unroll
+    for (int s = TPF / 2; s &gt; 0; s &gt;&gt;= 1) {
+        if (threadIdx.x &lt; s) {
+            sh[threadIdx.x] += sh[threadIdx.x + s];
+            sh[TPF + threadIdx.x] += sh[TPF + threadIdx.x + s];
+        }
+        __syncthreads();
+    }
+    if (threadIdx.x == 0) {
+        double* a = acc + (size_t)(blockIdx.x &amp; (NSLOT - 1)) * 2;
+        atomicAdd(a, sh[0]);
+        atomicAdd(a + 1, sh[TPF]);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Generic fallback for L &gt; 512: tile the columns, one thread per column.
+// ---------------------------------------------------------------------------
+__global__ void __launch_bounds__(TPG)
+kl_ce_generic_kernel(const float* __restrict__ input,
+                     const float* __restrict__ target,
+                     const int64_t* __restrict__ labels,
+                     const int C, const int L, const int nlt,
+                     double* __restrict__ acc)
+{
+    const int b = blockIdx.x / nlt;
+    const int lr = (blockIdx.x - b * nlt) * TPG + threadIdx.x;
+    const bool act = (lr &lt; L);
+    const int l = act ? lr : 0;
+
+    const int64_t st = (int64_t)L;
+    const int64_t base = ((int64_t)b * (int64_t)C) * st + (int64_t)l;
+    const int lbl = (int)labels[(int64_t)b * st + (int64_t)l];
+
+    const float* __restrict__ ip = input + base;
+    const float* __restrict__ tp = target + base;
+
+    float mx[UNR], sx[UNR], mt[UNR], sg[UNR], ug[UNR];
+#pragma unroll
+    for (int k = 0; k &lt; UNR; ++k) {
+        mx[k] = -INFINITY; sx[k] = 0.f; mt[k] = -INFINITY; sg[k] = 0.f; ug[k] = 0.f;
+    }
+    float xlab = 0.f;
+
+    int c = 0;
+    for (; c + UNR &lt;= C; c += UNR) {
+        float xv[UNR], tv[UNR];
+#pragma unroll
+        for (int k = 0; k &lt; UNR; ++k) {
+            xv[k] = ip[(int64_t)(c + k) * st];
+            tv[k] = tp[(int64_t)(c + k) * st];
+        }
+#pragma unroll
+        for (int k = 0; k &lt; UNR; ++k) {
+            const float x = xv[k], t = tv[k];
+            float m = fmaxf(mx[k], x);
+            sx[k] = sx[k] * __expf(mx[k] - m) + __expf(x - m);
+            mx[k] = m;
+            m = fmaxf(mt[k], t);
+            const float s = __expf(mt[k] - m);
+            const float e = __expf(t - m);
+            sg[k] = sg[k] * s + e;
+            ug[k] = ug[k] * s + e * (t - x);
+            mt[k] = m;
+            xlab = (c + k == lbl) ? x : xlab;
+        }
+    }
+    for (; c &lt; C; ++c) {
+        const float x = ip[(int64_t)c * st];
+        const float t = tp[(int64_t)c * st];
+        float m = fmaxf(mx[0], x);
+        sx[0] = sx[0] * __expf(mx[0] - m) + __expf(x - m);
+        mx[0] = m;
+        m = fmaxf(mt[0], t);
+        const float s = __expf(mt[0] - m);
+        const float e = __expf(t - m);
+        sg[0] = sg[0] * s + e;
+        ug[0] = ug[0] * s + e * (t - x);
+        mt[0] = m;
+        xlab = (c == lbl) ? x : xlab;
+    }
+
+    float Mx = mx[0], Mt = mt[0];
+#pragma unroll
+    for (int k = 1; k &lt; UNR; ++k) { Mx = fmaxf(Mx, mx[k]); Mt = fmaxf(Mt, mt[k]); }
+    float Sx = 0.f, T = 0.f, U = 0.f;
+#pragma unroll
+    for (int k = 0; k &lt; UNR; ++k) {
+        Sx += sx[k] * __expf(mx[k] - Mx);
+        const float s = __expf(mt[k] - Mt);
+        T  += sg[k] * s;
+        U  += ug[k] * s;
+    }
+
+    double kl = 0.0, ce = 0.0;
+    if (act) {
+        const double lse_x = (double)Mx + (double)logf(Sx);
+        const double lse_t = (double)Mt + (double)logf(T);
+        kl = (double)U / (double)T + lse_x - lse_t;
+        ce = lse_x - (double)xlab;
+    }
+
+    __shared__ double sh[2 * TPG];
+    sh[threadIdx.x] = kl;
+    sh[TPG + threadIdx.x] = ce;
+    __syncthreads();
+#pragma unroll
+    for (int s = TPG / 2; s &gt; 0; s &gt;&gt;= 1) {
+        if (threadIdx.x &lt; s) {
+            sh[threadIdx.x] += sh[threadIdx.x + s];
+            sh[TPG + threadIdx.x] += sh[TPG + threadIdx.x + s];
+        }
+        __syncthreads();
+    }
+    if (threadIdx.x == 0) {
+        double* a = acc + (size_t)(blockIdx.x &amp; (NSLOT - 1)) * 2;
+        atomicAdd(a, sh[0]);
+        atomicAdd(a + 1, sh[TPG]);
+    }
+}
+
+// Single block: reduce the slots, normalise (batchmean KL + mean CE), apply
+// torch.remainder, and re-zero the persistent accumulator for the next launch.
+__global__ void final_kernel(double* __restrict__ acc, const double scale,
+                             const double invB, const double invBL,
+                             float* __restrict__ out)
+{
+    double kl = 0.0, ce = 0.0;
+#pragma unroll
+    for (int i = 0; i &lt; NSLOT; ++i) {
+        kl += acc[2 * i];
+        ce += acc[2 * i + 1];
+        acc[2 * i] = 0.0;
+        acc[2 * i + 1] = 0.0;
+    }
+    double v = kl * invB + ce * invBL;
+    double m = fmod(v, scale);
+    if (m != 0.0 &amp;&amp; ((m &lt; 0.0) != (scale &lt; 0.0))) m += scale;  // torch.remainder
+    out[0] = (float)m;
+}
+
+torch::Tensor fused_loss(torch::Tensor input, torch::Tensor target,
+                         torch::Tensor labels, torch::Tensor acc, double scaling)
+{
+    const int B = (int)input.size(0);
+    const int C = (int)input.size(1);
+    const int L = (int)input.size(2);
+
+    auto out = torch::empty({}, input.options());
+    cudaStream_t stream = at::cuda::getCurrentCUDAStream();
+
+    if (L &lt;= TPF) {
+        kl_ce_stream_kernel&lt;&lt;&lt;dim3((unsigned)B), TPF, 0, stream&gt;&gt;&gt;(
+            input.data_ptr&lt;float&gt;(), target.data_ptr&lt;float&gt;(),
+            labels.data_ptr&lt;int64_t&gt;(), C, L, acc.data_ptr&lt;double&gt;());
+    } else {
+        const int nlt = (L + TPG - 1) / TPG;
+        const dim3 grid((unsigned)(nlt * B));
+        kl_ce_generic_kernel&lt;&lt;&lt;grid, TPG, 0, stream&gt;&gt;&gt;(
+            input.data_ptr&lt;float&gt;(), target.data_ptr&lt;float&gt;(),
+            labels.data_ptr&lt;int64_t&gt;(), C, L, nlt, acc.data_ptr&lt;double&gt;());
+    }
+
+    final_kernel&lt;&lt;&lt;dim3(1), dim3(1), 0, stream&gt;&gt;&gt;(
+        acc.data_ptr&lt;double&gt;(), scaling,
+        1.0 / (double)B, 1.0 / ((double)B * (double)L),
+        out.data_ptr&lt;float&gt;());
+
+    return out;
+}
+&quot;&quot;&quot;
+
+_ext = load_inline(
+    name=&quot;fused_kl_ce_loss_v5&quot;,
+    cpp_sources=_cpp_src,
+    cuda_sources=_cuda_src,
+    functions=[&quot;fused_loss&quot;],
+    extra_cuda_cflags=[&quot;-O3&quot;],
+    verbose=False,
+)
+
+
+class ModelNew(nn.Module):
+    def __init__(self, num_classes, scaling_factor):
+        super().__init__()
+        self.scaling_factor = float(scaling_factor)
+        self._acc = None
+
+    def forward(self, input, target, target_labels):
+        acc = self._acc
+        if acc is None:
+            acc = torch.zeros(2 * 32, dtype=torch.float64, device=input.device)
+            self._acc = acc
+        return _ext.fused_loss(
+            input.contiguous(), target.contiguous(),
+            target_labels.contiguous(), acc, self.scaling_factor
+        )
+
+
+batch_size = 128
+num_classes = 500
+sequence_length = 512
+
+
+def get_inputs():
+    input = torch.randn(batch_size, num_classes, sequence_length)
+    target = torch.randn(batch_size, num_classes, sequence_length)
+    target_labels = torch.randint(0, num_classes, (batch_size, sequence_length))
+    return [input, target, target_labels]
+
+
+def get_init_inputs():
+    return [num_classes, 10.0]
+</pre></details></div></article><article id="stack-scatter-sigmoid"><div class="x">5.2x</div><div><h3>Stack, scatter and sigmoid</h3><p class="sub">512 x 64 x 32 x 32, stacked 4 times. 6.02&nbsp;ms to 1.16&nbsp;ms.</p><p>Makes four copies of the input, overwrites some values in each copy and applies a sigmoid.</p><p>The kernel computes the sigmoid of each input value once and reuses it in the four copies. It writes only the final tensor.</p><p class="lim">Limit: needs PyTorch tensors in float32 and int64 indices.</p></div><div><pre>def forward(self, x, indices, src):
+    x = torch.stack([x] * self.num_stack, dim=1)
+    x = torch.scatter(x, dim=2, index=indices, src=src)
+    x = self.sigmoid(x)
+    return x</pre><details><summary>Read the kernel, 165 lines</summary><button type="button" class="copy">Copy kernel</button><pre>import torch
+import torch.nn as nn
+from torch.utils.cpp_extension import load_inline
+
+
+_cpp_src = r&quot;&quot;&quot;
+#include &lt;torch/extension.h&gt;
+torch::Tensor fused_forward(torch::Tensor x, torch::Tensor indices, torch::Tensor src, int64_t num_stack);
+&quot;&quot;&quot;
+
+_cuda_src = r&quot;&quot;&quot;
+#include &lt;torch/extension.h&gt;
+#include &lt;ATen/cuda/CUDAContext.h&gt;
+#include &lt;cuda_runtime.h&gt;
+#include &lt;cstdint&gt;
+
+__device__ __forceinline__ float sigf(float v) {
+    return 1.0f / (1.0f + expf(-v));
+}
+
+// Vectorized path (W % 4 == 0):
+// out[b,s,c,h,w] = sigmoid( (idx[b,s,0,h,w] == c) ? src[b,s,0,h,w] : x[b,c,h,w] )
+__global__ __launch_bounds__(256) void fused_vec4_kernel(
+    const float* __restrict__ x,
+    const int64_t* __restrict__ idx,
+    const float* __restrict__ src,
+    float* __restrict__ out,
+    const int64_t S, const int64_t F, const int64_t H,
+    const int64_t W, const int64_t W4, const int64_t total)
+{
+    const int64_t tid = (int64_t)blockIdx.x * blockDim.x + threadIdx.x;
+    if (tid &gt;= total) return;
+    const int64_t HW = H * W;
+
+    int64_t t = tid;
+    const int64_t w4 = t % W4; t /= W4;
+    const int64_t h  = t % H;  t /= H;
+    const int64_t c  = t % F;  t /= F;
+    const int64_t b  = t;
+
+    // Read each x element exactly once, sigmoid applied in registers.
+    const int64_t xoff = ((b * F + c) * H + h) * W + w4 * 4;
+    const float4 xv = *reinterpret_cast&lt;const float4*&gt;(x + xoff);
+    const float sx0 = sigf(xv.x);
+    const float sx1 = sigf(xv.y);
+    const float sx2 = sigf(xv.z);
+    const float sx3 = sigf(xv.w);
+
+    for (int64_t s = 0; s &lt; S; ++s) {
+        const int64_t sbase = b * S + s;
+        const int64_t ioff = sbase * HW + h * W + w4 * 4;  // 32-byte aligned
+        const longlong2 il0 = *reinterpret_cast&lt;const longlong2*&gt;(idx + ioff);
+        const longlong2 il1 = *reinterpret_cast&lt;const longlong2*&gt;(idx + ioff + 2);
+        const int64_t m0 = il0.x, m1 = il0.y, m2 = il1.x, m3 = il1.y;
+
+        // Only channel 0 of src participates (index extent along dim 2 is 1).
+        const int64_t soff = (sbase * F) * HW + h * W + w4 * 4;
+        const float4 sv = *reinterpret_cast&lt;const float4*&gt;(src + soff);
+
+        const int64_t ooff = ((sbase * F + c) * H + h) * W + w4 * 4;
+        float4 ov;
+        ov.x = (m0 == c) ? sigf(sv.x) : sx0;
+        ov.y = (m1 == c) ? sigf(sv.y) : sx1;
+        ov.z = (m2 == c) ? sigf(sv.z) : sx2;
+        ov.w = (m3 == c) ? sigf(sv.w) : sx3;
+        *reinterpret_cast&lt;float4*&gt;(out + ooff) = ov;
+    }
+}
+
+// Scalar fallback (any W).
+__global__ __launch_bounds__(256) void fused_scalar_kernel(
+    const float* __restrict__ x,
+    const int64_t* __restrict__ idx,
+    const float* __restrict__ src,
+    float* __restrict__ out,
+    const int64_t S, const int64_t F, const int64_t H,
+    const int64_t W, const int64_t total)
+{
+    const int64_t tid = (int64_t)blockIdx.x * blockDim.x + threadIdx.x;
+    if (tid &gt;= total) return;
+    const int64_t HW = H * W;
+
+    int64_t t = tid;
+    const int64_t w = t % W; t /= W;
+    const int64_t h = t % H; t /= H;
+    const int64_t c = t % F; t /= F;
+    const int64_t b = t;
+
+    const float sx = sigf(x[((b * F + c) * H + h) * W + w]);
+
+    for (int64_t s = 0; s &lt; S; ++s) {
+        const int64_t sbase = b * S + s;
+        const int64_t m = idx[sbase * HW + h * W + w];
+        const float v = src[(sbase * F) * HW + h * W + w];
+        out[((sbase * F + c) * H + h) * W + w] = (m == c) ? sigf(v) : sx;
+    }
+}
+
+torch::Tensor fused_forward(torch::Tensor x, torch::Tensor indices, torch::Tensor src, int64_t num_stack) {
+    TORCH_CHECK(x.is_cuda(), &quot;x must be CUDA&quot;);
+    TORCH_CHECK(x.scalar_type() == torch::kFloat32, &quot;x must be float32&quot;);
+    TORCH_CHECK(indices.scalar_type() == torch::kInt64, &quot;indices must be int64&quot;);
+
+    const int64_t B = x.size(0);
+    const int64_t F = x.size(1);
+    const int64_t H = x.size(2);
+    const int64_t W = x.size(3);
+    const int64_t S = num_stack;
+
+    auto xc = x.contiguous();
+    auto ic = indices.contiguous();
+    auto sc = src.contiguous();
+    TORCH_CHECK(sc.size(2) == F, &quot;src channel count mismatch&quot;);
+
+    auto out = torch::empty({B, S, F, H, W}, x.options());
+    if (out.numel() == 0) return out;
+
+    const float* xp = xc.data_ptr&lt;float&gt;();
+    const int64_t* ip = ic.data_ptr&lt;int64_t&gt;();
+    const float* sp = sc.data_ptr&lt;float&gt;();
+    float* op = out.data_ptr&lt;float&gt;();
+
+    auto stream = at::cuda::getCurrentCUDAStream();
+    const int threads = 256;
+
+    if ((W % 4 == 0) &amp;&amp;
+        ((reinterpret_cast&lt;uintptr_t&gt;(xp) &amp; 15) == 0) &amp;&amp;
+        ((reinterpret_cast&lt;uintptr_t&gt;(sp) &amp; 15) == 0) &amp;&amp;
+        ((reinterpret_cast&lt;uintptr_t&gt;(op) &amp; 15) == 0)) {
+        const int64_t W4 = W / 4;
+        const int64_t total = B * F * H * W4;
+        const int64_t blocks = (total + threads - 1) / threads;
+        fused_vec4_kernel&lt;&lt;&lt;blocks, threads, 0, stream.stream()&gt;&gt;&gt;(
+            xp, ip, sp, op, S, F, H, W, W4, total);
+    } else {
+        const int64_t total = B * F * H * W;
+        const int64_t blocks = (total + threads - 1) / threads;
+        fused_scalar_kernel&lt;&lt;&lt;blocks, threads, 0, stream.stream()&gt;&gt;&gt;(
+            xp, ip, sp, op, S, F, H, W, total);
+    }
+    C10_CUDA_KERNEL_LAUNCH_CHECK();
+    return out;
+}
+&quot;&quot;&quot;
+
+_ext = load_inline(
+    name=&quot;fused_stack_scatter_sigmoid_ext&quot;,
+    cpp_sources=[_cpp_src],
+    cuda_sources=[_cuda_src],
+    functions=[&quot;fused_forward&quot;],
+    extra_cuda_cflags=[&quot;-O3&quot;],
+    verbose=False,
+)
+
+
+class ModelNew(nn.Module):
+    def __init__(self, input_features, num_stack, num_classes):
+        super().__init__()
+        self.sigmoid = nn.Sigmoid()
+        self.input_features = input_features
+        self.num_stack = num_stack
+        self.num_classes = num_classes
+
+    def forward(self, x, indices, src):
+        return _ext.fused_forward(x, indices, src, self.num_stack)
+</pre></details></div></article><article id="batchnorm-3d-pooling"><div class="x">3.8x</div><div><h3>Batch norm and two 3D poolings</h3><p class="sub">512 volumes, 3 x 64 x 64 x 64. 9.35&nbsp;ms to 2.47&nbsp;ms.</p><p>Normalizes a batch of volumes, then applies max pooling and average pooling.</p><p>Each output value is computed directly from the input voxels it depends on, so the two intermediate volumes are never written to memory.</p><p class="lim">Limit: the fast version covers 2 x 2 x 2 windows with stride 2 and padding 1. Other sizes run on a general version that we did not test.</p></div><div><pre>def forward(self, x):
+    x = self.batch_norm(x)
+    x = self.max_pool(x)
+    x = self.avg_pool(x)
+    return x</pre><details><summary>Read the kernel, 389 lines</summary><button type="button" class="copy">Copy kernel</button><pre>import torch
+import torch.nn as nn
+from torch.utils.cpp_extension import load_inline
+
+_cpp_src = &quot;&quot;&quot;
+torch::Tensor fused_bn_pool(torch::Tensor x, torch::Tensor gamma, torch::Tensor beta,
+    torch::Tensor running_mean, torch::Tensor running_var, torch::Tensor num_batches_tracked,
+    int64_t kd, int64_t kh, int64_t kw,
+    int64_t sd, int64_t sh, int64_t sw,
+    int64_t pd, int64_t ph, int64_t pw,
+    bool training, double eps, double momentum);
+&quot;&quot;&quot;
+
+_cuda_src = r&quot;&quot;&quot;
+#include &lt;torch/extension.h&gt;
+#include &lt;ATen/cuda/CUDAContext.h&gt;
+#include &lt;cuda_runtime.h&gt;
+
+#define TPB 256
+
+// Pass 1: per-channel sum and sum-of-squares over (N, D*H*W), vectorized float4.
+__global__ void stats_kernel(const float* __restrict__ x,
+                             float* __restrict__ sum_buf,
+                             float* __restrict__ sq_buf,
+                             long long S, int C, int Kc, long long chunk) {
+  const int c = blockIdx.y;
+  const int n = blockIdx.x / Kc;
+  const int k = blockIdx.x - n * Kc;
+  const long long base = ((long long)n * C + c) * S;
+  const long long start = (long long)k * chunk;
+  const long long end = (start + chunk &lt; S) ? start + chunk : S;
+  const float* ptr = x + base;
+  float s = 0.f, sq = 0.f;
+
+  if ((S &amp; 3LL) == 0) {
+    // start and end are both multiples of 4 here.
+    const long long n4 = (end - start) &gt;&gt; 2;
+    const float4* p4 = reinterpret_cast&lt;const float4*&gt;(ptr + start);
+    for (long long i = threadIdx.x; i &lt; n4; i += TPB) {
+      const float4 v = p4[i];
+      s  += v.x + v.y + v.z + v.w;
+      sq += v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w;
+    }
+  } else {
+    for (long long i = start + threadIdx.x; i &lt; end; i += TPB) {
+      const float v = ptr[i];
+      s += v;
+      sq += v * v;
+    }
+  }
+
+  __shared__ float sh_s[TPB / 32], sh_sq[TPB / 32];
+  const int lane = threadIdx.x &amp; 31;
+  const int warp = threadIdx.x &gt;&gt; 5;
+  #pragma unroll
+  for (int o = 16; o &gt; 0; o &gt;&gt;= 1) {
+    s  += __shfl_down_sync(0xffffffffu, s, o);
+    sq += __shfl_down_sync(0xffffffffu, sq, o);
+  }
+  if (lane == 0) { sh_s[warp] = s; sh_sq[warp] = sq; }
+  __syncthreads();
+  if (warp == 0) {
+    s  = (lane &lt; TPB / 32) ? sh_s[lane] : 0.f;
+    sq = (lane &lt; TPB / 32) ? sh_sq[lane] : 0.f;
+    #pragma unroll
+    for (int o = 16; o &gt; 0; o &gt;&gt;= 1) {
+      s  += __shfl_down_sync(0xffffffffu, s, o);
+      sq += __shfl_down_sync(0xffffffffu, sq, o);
+    }
+    if (lane == 0) {
+      atomicAdd(&amp;sum_buf[c], s);
+      atomicAdd(&amp;sq_buf[c], sq);
+    }
+  }
+}
+
+// Finalize batch statistics, update running stats / num_batches_tracked.
+__global__ void finalize_kernel(const float* __restrict__ sum_buf,
+                                const float* __restrict__ sq_buf,
+                                float* __restrict__ mean_buf,
+                                float* __restrict__ rstd_buf,
+                                float* __restrict__ running_mean,
+                                float* __restrict__ running_var,
+                                long long* __restrict__ nbt,
+                                int C, long long T, float eps, float mom, int update) {
+  for (int c = threadIdx.x; c &lt; C; c += blockDim.x) {
+    const float mean = sum_buf[c] / (float)T;
+    float var = sq_buf[c] / (float)T - mean * mean;
+    if (var &lt; 0.f) var = 0.f;
+    mean_buf[c] = mean;
+    rstd_buf[c] = rsqrtf(var + eps);
+    if (update) {
+      running_mean[c] = (1.f - mom) * running_mean[c] + mom * mean;
+      running_var[c]  = (1.f - mom) * running_var[c]  + mom * var;
+    }
+  }
+  if (update &amp;&amp; threadIdx.x == 0 &amp;&amp; nbt != nullptr) nbt[0] += 1;
+}
+
+// Eval path: statistics come from the running buffers.
+__global__ void eval_stats_kernel(const float* __restrict__ rm,
+                                  const float* __restrict__ rv,
+                                  float* __restrict__ mean_buf,
+                                  float* __restrict__ rstd_buf,
+                                  int C, float eps) {
+  const int c = blockIdx.x * blockDim.x + threadIdx.x;
+  if (c &lt; C) {
+    mean_buf[c] = rm[c];
+    rstd_buf[c] = rsqrtf(rv[c] + eps);
+  }
+}
+
+// Fused BatchNorm + MaxPool3d + AvgPool3d, specialized for k=2, s=2, p=1.
+// Every input element is read at most once; windows are disjoint.
+__global__ void pool_spec_kernel(const float* __restrict__ x,
+                                 const float* __restrict__ mean_buf,
+                                 const float* __restrict__ rstd_buf,
+                                 const float* __restrict__ gamma,
+                                 const float* __restrict__ beta,
+                                 float* __restrict__ out,
+                                 int N, int C, int D, int H, int W,
+                                 int O1d, int O1h, int O1w,
+                                 int O2d, int O2h, int O2w,
+                                 long long total) {
+  long long idx = (long long)blockIdx.x * TPB + threadIdx.x;
+  if (idx &gt;= total) return;
+  long long t = idx;
+  const int ow = (int)(t % O2w); t /= O2w;
+  const int oh = (int)(t % O2h); t /= O2h;
+  const int od = (int)(t % O2d); t /= O2d;
+  const int c = (int)(t % C);
+  const int n = (int)(t / C);
+  const float a = gamma[c] * rstd_buf[c];
+  const float b = beta[c] - mean_buf[c] * a;
+  const float* base = x + ((long long)n * C + c) * (long long)D * H * W;
+
+  float acc = 0.f;
+  #pragma unroll
+  for (int ad = 0; ad &lt; 2; ++ad) {
+    const int mid = od * 2 - 1 + ad;
+    if (mid &lt; 0 || mid &gt;= O1d) continue;
+    const int id0 = mid * 2 - 1;
+    #pragma unroll
+    for (int ah = 0; ah &lt; 2; ++ah) {
+      const int mih = oh * 2 - 1 + ah;
+      if (mih &lt; 0 || mih &gt;= O1h) continue;
+      const int ih0 = mih * 2 - 1;
+      #pragma unroll
+      for (int aw = 0; aw &lt; 2; ++aw) {
+        const int miw = ow * 2 - 1 + aw;
+        if (miw &lt; 0 || miw &gt;= O1w) continue;
+        const int iw0 = miw * 2 - 1;
+        float m = -3.402823466e38f;
+        #pragma unroll
+        for (int d2 = 0; d2 &lt; 2; ++d2) {
+          const int id = id0 + d2;
+          if (id &lt; 0 || id &gt;= D) continue;
+          #pragma unroll
+          for (int h2 = 0; h2 &lt; 2; ++h2) {
+            const int ih = ih0 + h2;
+            if (ih &lt; 0 || ih &gt;= H) continue;
+            #pragma unroll
+            for (int w2 = 0; w2 &lt; 2; ++w2) {
+              const int iw = iw0 + w2;
+              if (iw &lt; 0 || iw &gt;= W) continue;
+              const float v = a * base[((long long)id * H + ih) * W + iw] + b;
+              m = fmaxf(m, v);
+            }
+          }
+        }
+        acc += m;
+      }
+    }
+  }
+  out[idx] = acc * 0.125f;  // 1 / (2*2*2), count_include_pad=True
+}
+
+// Generic fallback for arbitrary kernel/stride/padding.
+__global__ void pool_gen_kernel(const float* __restrict__ x,
+                                const float* __restrict__ mean_buf,
+                                const float* __restrict__ rstd_buf,
+                                const float* __restrict__ gamma,
+                                const float* __restrict__ beta,
+                                float* __restrict__ out,
+                                int N, int C, int D, int H, int W,
+                                int O1d, int O1h, int O1w,
+                                int O2d, int O2h, int O2w,
+                                int kd, int kh, int kw,
+                                int sd, int sh, int sw,
+                                int pd, int ph, int pw,
+                                long long total) {
+  long long idx = (long long)blockIdx.x * TPB + threadIdx.x;
+  if (idx &gt;= total) return;
+  long long t = idx;
+  const int ow = (int)(t % O2w); t /= O2w;
+  const int oh = (int)(t % O2h); t /= O2h;
+  const int od = (int)(t % O2d); t /= O2d;
+  const int c = (int)(t % C);
+  const int n = (int)(t / C);
+  const float a = gamma[c] * rstd_buf[c];
+  const float b = beta[c] - mean_buf[c] * a;
+  const float* base = x + ((long long)n * C + c) * (long long)D * H * W;
+
+  float acc = 0.f;
+  for (int ad = 0; ad &lt; kd; ++ad) {
+    const int mid = od * sd - pd + ad;
+    if (mid &lt; 0 || mid &gt;= O1d) continue;
+    const int id0 = mid * sd - pd;
+    for (int ah = 0; ah &lt; kh; ++ah) {
+      const int mih = oh * sh - ph + ah;
+      if (mih &lt; 0 || mih &gt;= O1h) continue;
+      const int ih0 = mih * sh - ph;
+      for (int aw = 0; aw &lt; kw; ++aw) {
+        const int miw = ow * sw - pw + aw;
+        if (miw &lt; 0 || miw &gt;= O1w) continue;
+        const int iw0 = miw * sw - pw;
+        float m = -3.402823466e38f;
+        for (int d2 = 0; d2 &lt; kd; ++d2) {
+          const int id = id0 + d2;
+          if (id &lt; 0 || id &gt;= D) continue;
+          for (int h2 = 0; h2 &lt; kh; ++h2) {
+            const int ih = ih0 + h2;
+            if (ih &lt; 0 || ih &gt;= H) continue;
+            for (int w2 = 0; w2 &lt; kw; ++w2) {
+              const int iw = iw0 + w2;
+              if (iw &lt; 0 || iw &gt;= W) continue;
+              const float v = a * base[((long long)id * H + ih) * W + iw] + b;
+              m = fmaxf(m, v);
+            }
+          }
+        }
+        acc += m;
+      }
+    }
+  }
+  out[idx] = acc * (1.0f / (float)(kd * kh * kw));
+}
+
+torch::Tensor fused_bn_pool(torch::Tensor x, torch::Tensor gamma, torch::Tensor beta,
+                            torch::Tensor running_mean, torch::Tensor running_var,
+                            torch::Tensor num_batches_tracked,
+                            int64_t kd, int64_t kh, int64_t kw,
+                            int64_t sd, int64_t sh, int64_t sw,
+                            int64_t pd, int64_t ph, int64_t pw,
+                            bool training, double eps, double momentum) {
+  TORCH_CHECK(x.is_cuda(), &quot;x must be CUDA&quot;);
+  TORCH_CHECK(x.dim() == 5, &quot;expected a 5D tensor&quot;);
+  auto xc = x.contiguous();
+  TORCH_CHECK(xc.scalar_type() == at::kFloat, &quot;expected float32 input&quot;);
+
+  const int N = (int)xc.size(0), C = (int)xc.size(1);
+  const int D = (int)xc.size(2), H = (int)xc.size(3),   W = (int)xc.size(4);
+  const long long S = (long long)D * H * W;
+  const long long T = (long long)N * S;
+
+  const int O1d = (int)((D + 2 * pd - kd) / sd + 1);
+  const int O1h = (int)((H + 2 * ph - kh) / sh + 1);
+  const int O1w = (int)((W + 2 * pw - kw) / sw + 1);
+  const int O2d = (int)((O1d + 2 * pd - kd) / sd + 1);
+  const int O2h = (int)((O1h + 2 * ph - kh) / sh + 1);
+  const int O2w = (int)((O1w + 2 * pw - kw) / sw + 1);
+
+  auto out = torch::empty({N, C, O2d, O2h, O2w}, xc.options());
+  cudaStream_t stream = at::cuda::getCurrentCUDAStream();
+
+  torch::Tensor mean_buf, rstd_buf;
+  const float* mean_ptr;
+  const float* rstd_ptr;
+
+  if (training) {
+    const auto opts = xc.options();
+    torch::Tensor sum_buf = torch::zeros({C}, opts);
+    torch::Tensor sq_buf  = torch::zeros({C}, opts);
+    mean_buf = torch::empty({C}, opts);
+    rstd_buf = torch::empty({C}, opts);
+
+    long long Kc = (S + (long long)TPB * 32 - 1) / ((long long)TPB * 32);
+    if (Kc &lt; 1) Kc = 1;
+    if (Kc &gt; 65535) Kc = 65535;
+    long long chunk = ((S + Kc - 1) / Kc + 3) &amp; ~3LL;
+    if (chunk &lt; 4) chunk = 4;
+    Kc = (S + chunk - 1) / chunk;
+    if (Kc &lt; 1) Kc = 1;
+
+    dim3 grid((unsigned)((long long)N * Kc), (unsigned)C);
+    stats_kernel&lt;&lt;&lt;grid, TPB, 0, stream&gt;&gt;&gt;(
+        xc.data_ptr&lt;float&gt;(), sum_buf.data_ptr&lt;float&gt;(), sq_buf.data_ptr&lt;float&gt;(),
+        S, C, (int)Kc, chunk);
+
+    const int has_run = (running_mean.numel() &gt; 0) ? 1 : 0;
+    finalize_kernel&lt;&lt;&lt;1, TPB, 0, stream&gt;&gt;&gt;(
+        sum_buf.data_ptr&lt;float&gt;(), sq_buf.data_ptr&lt;float&gt;(),
+        mean_buf.data_ptr&lt;float&gt;(), rstd_buf.data_ptr&lt;float&gt;(),
+        has_run ? running_mean.data_ptr&lt;float&gt;() : nullptr,
+        has_run ? running_var.data_ptr&lt;float&gt;() : nullptr,
+        num_batches_tracked.numel() &gt; 0
+            ? reinterpret_cast&lt;long long*&gt;(num_batches_tracked.data_ptr&lt;int64_t&gt;())
+            : nullptr,
+        C, T, (float)eps, (float)momentum, has_run);
+
+    mean_ptr = mean_buf.data_ptr&lt;float&gt;();
+    rstd_ptr = rstd_buf.data_ptr&lt;float&gt;();
+  } else {
+    const auto opts = xc.options();
+    mean_buf = torch::empty({C}, opts);
+    rstd_buf = torch::empty({C}, opts);
+    int thr = ((C + 63) / 64) * 64;
+    if (thr &gt; 1024) thr = 1024;
+    eval_stats_kernel&lt;&lt;&lt;(C + thr - 1) / thr, thr, 0, stream&gt;&gt;&gt;(
+        running_mean.data_ptr&lt;float&gt;(), running_var.data_ptr&lt;float&gt;(),
+        mean_buf.data_ptr&lt;float&gt;(), rstd_buf.data_ptr&lt;float&gt;(), C, (float)eps);
+    mean_ptr = mean_buf.data_ptr&lt;float&gt;();
+    rstd_ptr = rstd_buf.data_ptr&lt;float&gt;();
+  }
+
+  const long long total = (long long)N * C * O2d * O2h * O2w;
+  const unsigned blocks = (unsigned)((total + TPB - 1) / TPB);
+  const float* g = gamma.data_ptr&lt;float&gt;();
+  const float* bt = beta.data_ptr&lt;float&gt;();
+  float* o = out.data_ptr&lt;float&gt;();
+
+  if (kd == 2 &amp;&amp; kh == 2 &amp;&amp; kw == 2 &amp;&amp; sd == 2 &amp;&amp; sh == 2 &amp;&amp; sw == 2 &amp;&amp;
+      pd == 1 &amp;&amp; ph == 1 &amp;&amp; pw == 1) {
+    pool_spec_kernel&lt;&lt;&lt;blocks, TPB, 0, stream&gt;&gt;&gt;(
+        xc.data_ptr&lt;float&gt;(), mean_ptr, rstd_ptr, g, bt, o,
+        N, C, D, H, W, O1d, O1h, O1w, O2d, O2h, O2w, total);
+  } else {
+    pool_gen_kernel&lt;&lt;&lt;blocks, TPB, 0, stream&gt;&gt;&gt;(
+        xc.data_ptr&lt;float&gt;(), mean_ptr, rstd_ptr, g, bt, o,
+        N, C, D, H, W, O1d, O1h, O1w, O2d, O2h, O2w,
+        (int)kd, (int)kh, (int)kw, (int)sd, (int)sh, (int)sw,
+        (int)pd, (int)ph, (int)pw, total);
+  }
+  return out;
+}
+&quot;&quot;&quot;
+
+_ext = load_inline(
+    name=&quot;fused_bn_maxpool_avgpool_ext&quot;,
+    cpp_sources=[_cpp_src],
+    cuda_sources=[_cuda_src],
+    functions=[&quot;fused_bn_pool&quot;],
+    extra_cflags=[&quot;-O3&quot;],
+    extra_cuda_cflags=[&quot;-O3&quot;],
+    verbose=False,
+)
+
+
+def _to_triple(v):
+    if isinstance(v, (tuple, list)):
+        return tuple(v)
+    return (v, v, v)
+
+
+class ModelNew(nn.Module):
+    def __init__(self, in_channels, out_channels, kernel_size, stride, padding):
+        super().__init__()
+        # Keeps the exact state-dict keys of the reference model.
+        self.batch_norm = nn.BatchNorm3d(in_channels)
+        self.max_pool = nn.MaxPool3d(kernel_size, stride=stride, padding=padding)
+        self.avg_pool = nn.AvgPool3d(kernel_size, stride=stride, padding=padding)
+        self.kd, self.kh, self.kw = _to_triple(kernel_size)
+        self.sd, self.sh, self.sw = _to_triple(stride)
+        self.pd, self.ph, self.pw = _to_triple(padding)
+
+    def forward(self, x):
+        return _ext.fused_bn_pool(
+            x,
+            self.batch_norm.weight,
+            self.batch_norm.bias,
+            self.batch_norm.running_mean,
+            self.batch_norm.running_var,
+            self.batch_norm.num_batches_tracked,
+            self.kd, self.kh, self.kw,
+            self.sd, self.sh, self.sw,
+            self.pd, self.ph, self.pw,
+            bool(self.batch_norm.training),
+            float(self.batch_norm.eps),
+            float(self.batch_norm.momentum),
+        )
+
+
+def get_inputs():
+    input_shape = (512, 3, 64, 64, 64)
+    return [torch.randn(*input_shape)]
+
+
+def get_init_inputs():
+    return [3, 64, (2, 2, 2), (2, 2, 2), (1, 1, 1)]
+</pre></details></div></article><article id="rmsnorm-upsample"><div class="x">3.6x</div><div><h3>RMS norm and bilinear upsampling</h3><p class="sub">512 x 64 feature maps of 64 x 64. 15.3&nbsp;ms to 4.23&nbsp;ms.</p><p>Normalizes each row of the feature maps, subtracts a constant and doubles the resolution.</p><p>Each normalized map stays in the GPU&#x27;s on-chip memory, and the upsampling reads it from there.</p><p class="lim">Limit: large feature maps do not fit in on-chip memory and would need another version.</p></div><div><pre>def forward(self, x):
+    x = self.rms_norm(x)
+    y = torch.sub(x, self.scale)
+    return self.upsample(y)</pre><details><summary>Read the kernel, 208 lines</summary><button type="button" class="copy">Copy kernel</button><pre>import torch
+import torch.nn as nn
+from torch.utils.cpp_extension import load_inline
+
+_cuda_src = r&quot;&quot;&quot;
+#include &lt;torch/extension.h&gt;
+#include &lt;ATen/cuda/CUDAContext.h&gt;
+#include &lt;cuda_runtime.h&gt;
+
+__device__ __forceinline__ float bilin_val(const float* __restrict__ ra,
+                                           const float* __restrict__ rb,
+                                           const int W, const int c,
+                                           const float rx, const float wy) {
+    float sx = fmaf(rx, (float)c + 0.5f, -0.5f);
+    sx = sx &lt; 0.0f ? 0.0f : (sx &gt; (float)(W - 1) ? (float)(W - 1) : sx);
+    const int i0 = (int)sx;
+    const int i1 = (i0 &lt; W - 1) ? i0 + 1 : i0;
+    const float wx = sx - (float)i0;
+    const float v00 = ra[i0];
+    const float v01 = ra[i1];
+    const float v10 = rb[i0];
+    const float v11 = rb[i1];
+    const float top = fmaf(v01 - v00, wx, v00);
+    const float bot = fmaf(v11 - v10, wx, v10);
+    return fmaf(bot - top, wy, top);
+}
+
+// Fused RMSNorm (over last dim) + scalar subtract + bilinear upsample.
+// One block per (N, C) image; the normalized image lives in shared memory,
+// so global memory is read once and written once per element.
+__global__ void fused_rms_up_kernel(
+    const float* __restrict__ x,
+    const float* __restrict__ gamma,
+    float* __restrict__ out,
+    const int H, const int W, const int OH, const int OW,
+    const float invW, const float eps, const float sub)
+{
+    extern __shared__ float sh[];
+    const int tid  = threadIdx.x;
+    const int lane = tid &amp; 31;
+    const int warp = tid &gt;&gt; 5;
+    const int nw   = (int)(blockDim.x &gt;&gt; 5);
+
+    const size_t HW = (size_t)H * W;
+    const float* __restrict__ xin  = x  + (size_t)blockIdx.x * HW;
+    float* __restrict__ yout = out + (size_t)blockIdx.x * (size_t)OH * OW;
+
+    const float ry = (OH &gt; 1) ? (float)H / (float)OH : 0.0f;
+    const float rx = (OW &gt; 1) ? (float)W / (float)OW : 0.0f;
+
+    // ---- Phase 1: normalize each row, subtract scale, cache in shared.
+    const bool wvec = ((W &amp; 3) == 0);
+    const int  n4   = W &gt;&gt; 2;
+    for (int r = warp; r &lt; H; r += nw) {
+        const float* row  = xin + (size_t)r * W;
+        float*       nrow = sh   + (size_t)r * W;
+        float ss = 0.0f;
+        if (wvec) {
+            const float4* row4 = (const float4*)row;
+            for (int i = lane; i &lt; n4; i += 32) {
+                float4 v = row4[i];
+                ss = fmaf(v.x, v.x, ss);
+                ss = fmaf(v.y, v.y, ss);
+                ss = fmaf(v.z, v.z, ss);
+                ss = fmaf(v.w, v.w, ss);
+            }
+        } else {
+            for (int i = lane; i &lt; W; i += 32) {
+                float v = row[i];
+                ss = fmaf(v, v, ss);
+            }
+        }
+        #pragma unroll
+        for (int o = 16; o &gt; 0; o &gt;&gt;= 1)
+            ss += __shfl_down_sync(0xffffffffu, ss, o);
+        ss = __shfl_sync(0xffffffffu, ss, 0);
+        const float inv = rsqrtf(ss * invW + eps);
+
+        if (wvec) {
+            const float4* row4 = (const float4*)row;
+            float4* nrow4 = (float4*)nrow;
+            for (int i = lane; i &lt; n4; i += 32) {
+                float4 v = row4[i];
+                float4 g = ((const float4*)gamma)[i];
+                float4 o4;
+                o4.x = fmaf(v.x * inv, g.x, -sub);
+                o4.y = fmaf(v.y * inv, g.y, -sub);
+                o4.z = fmaf(v.z * inv, g.z, -sub);
+                o4.w = fmaf(v.w * inv, g.w, -sub);
+                nrow4[i] = o4;
+            }
+        } else {
+            for (int i = lane; i &lt; W; i += 32)
+                nrow[i] = fmaf(row[i] * inv, gamma[i], -sub);
+        }
+    }
+    __syncthreads();
+
+    // ---- Phase 2: bilinear upsample from shared memory into global.
+    const bool owvec = ((OW &amp; 3) == 0);
+    const int  on4   = OW &gt;&gt; 2;
+    for (int r = warp; r &lt; OH; r += nw) {
+        float sy = fmaf(ry, (float)r + 0.5f, -0.5f);
+        sy = sy &lt; 0.0f ? 0.0f : (sy &gt; (float)(H - 1) ? (float)(H - 1) : sy);
+        const int   a  = (int)sy;
+        const int   b  = (a &lt; H - 1) ? a + 1 : a;
+        const float wy = sy - (float)a;
+
+        const float* ra = sh + (size_t)a * W;
+        const float* rb = sh + (size_t)b * W;
+        float* orow = yout + (size_t)r * OW;
+
+        if (owvec) {
+            float4* orow4 = (float4*)orow;
+            const int c0 = lane * 4;
+            for (int j = lane; j &lt; on4; j += 32) {
+                const int c = j * 4;
+                float v0 = bilin_val(ra, rb, W, c,     rx, wy);
+                float v1 = bilin_val(ra, rb, W, c + 1, rx, wy);
+                float v2 = bilin_val(ra, rb, W, c + 2, rx, wy);
+                float v3 = bilin_val(ra, rb, W, c + 3, rx, wy);
+                orow4[j] = make_float4(v0, v1, v2, v3);
+            }
+            const int tail = OW &amp; 3;
+            if (lane &lt; tail) {
+                const int c = (on4 &lt;&lt; 2) + lane;
+                orow[c] = bilin_val(ra, rb, W, c, rx, wy);
+            }
+        } else {
+            for (int c = lane; c &lt; OW; c += 32)
+                orow[c] = bilin_val(ra, rb, W, c, rx, wy);
+        }
+    }
+}
+
+torch::Tensor fused_forward(torch::Tensor x, torch::Tensor gamma,
+                            double eps, double sub,
+                            int64_t oh, int64_t ow) {
+    TORCH_CHECK(x.is_cuda(), &quot;x must be a CUDA tensor&quot;);
+    TORCH_CHECK(x.scalar_type() == torch::kFloat32, &quot;x must be float32&quot;);
+    auto xc = x.contiguous();
+    auto gc = gamma.contiguous();
+
+    const int64_t N = xc.size(0);
+    const int64_t C = xc.size(1);
+    const int H  = (int)xc.size(2);
+    const int W  = (int)xc.size(3);
+    const int OH = (int)oh;
+    const int OW = (int)ow;
+
+    auto out = torch::empty({N, C, OH, OW}, xc.options());
+
+    const int    threads = 256;
+    size_t       shmem   = (size_t)H * (size_t)W * sizeof(float);
+    static bool  attr_set = false;
+    if (shmem &gt; 48u * 1024u &amp;&amp; !attr_set) {
+        cudaFuncSetAttribute(fused_rms_up_kernel,
+                             cudaFuncAttributeMaxDynamicSharedMemorySize,
+                             (int)shmem);
+        attr_set = true;
+    }
+
+    const float invW = 1.0f / (float)W;
+    fused_rms_up_kernel&lt;&lt;&lt;(unsigned)((long)N * C), threads, shmem,
+                          at::cuda::getCurrentCUDAStream()&gt;&gt;&gt;(
+        xc.data_ptr&lt;float&gt;(), gc.data_ptr&lt;float&gt;(), out.data_ptr&lt;float&gt;(),
+        H, W, OH, OW, invW, (float)eps, (float)sub);
+    return out;
+}
+&quot;&quot;&quot;
+
+_cpp_src = (
+    &quot;torch::Tensor fused_forward(torch::Tensor x, torch::Tensor gamma, &quot;
+    &quot;double eps, double sub, int64_t oh, int64_t ow);&quot;
+)
+
+_ext = load_inline(
+    name=&quot;fused_rmsnorm_sub_upsample_v2&quot;,
+    cpp_sources=[_cpp_src],
+    cuda_sources=[_cuda_src],
+    functions=[&quot;fused_forward&quot;],
+    extra_cuda_cflags=[&quot;-O3&quot;],
+    verbose=False,
+)
+
+
+class ModelNew(nn.Module):
+    def __init__(self, normalized_shape, eps, scale, mode, upsampling_scale):
+        super().__init__()
+        # Kept so the state-dict key &quot;rms_norm.weight&quot; is preserved.
+        self.rms_norm = nn.RMSNorm(normalized_shape, eps)
+        self.scale = scale
+        self.upsampling_scale = upsampling_scale
+
+    def forward(self, x):
+        H = x.shape[-2]
+        W = x.shape[-1]
+        s = self.upsampling_scale
+        OH = int(H * s)
+        OW = int(W * s)
+        return _ext.fused_forward(
+            x,
+            self.rms_norm.weight,
+            float(self.rms_norm.eps),
+            float(self.scale),
+            OH,
+            OW,
+        )
+</pre></details></div></article><article id="logsoftmax-attention"><div class="x">2.9x</div><div><h3>Log-softmax and multi-head attention</h3><p class="sub">Sequences of 32, batch of 1024, 128 dimensions, 4 heads. 1.34&nbsp;ms to 0.458&nbsp;ms.</p><p>Applies a log-softmax and then a standard PyTorch multi-head attention layer.</p><p>Each head&#x27;s attention is computed entirely in on-chip memory. The projections still use PyTorch&#x27;s matrix product.</p><p class="lim">Limit: written for short sequences. PyTorch was timed with the layer&#x27;s default call, which also returns the attention weights; with need_weights=False the gap may be smaller, and we have not measured it.</p></div><div><pre>def forward(self, x: torch.Tensor) -&gt; torch.Tensor:
+    x = self.log_softmax(x)
+    x, _ = self.multihead_attn(x, x, x)
+    x = torch.add(x, 0.5)  # Using &#x27;torch.add&#x27; with a scalar value
+    return x</pre><details><summary>Read the kernel, 242 lines</summary><button type="button" class="copy">Copy kernel</button><pre>import torch
+import torch.nn as nn
+from torch.utils.cpp_extension import load_inline
+
+_CPP_SRC = r&quot;&quot;&quot;
+#include &lt;torch/extension.h&gt;
+torch::Tensor fused_forward(torch::Tensor x,
+                            torch::Tensor in_proj_weight,
+                            torch::Tensor in_proj_bias,
+                            torch::Tensor out_proj_weight,
+                            torch::Tensor out_proj_bias,
+                            int64_t num_heads);
+&quot;&quot;&quot;
+
+_CUDA_SRC = r&quot;&quot;&quot;
+#include &lt;torch/extension.h&gt;
+#include &lt;ATen/cuda/CUDAContext.h&gt;
+#include &lt;cuda_runtime.h&gt;
+
+#define FULL_MASK 0xffffffffu
+
+__global__ void lse_partial_kernel(const float* __restrict__ x,
+                                   float* __restrict__ pm,
+                                   float* __restrict__ ps,
+                                   int L, int N, int E, int NC, int chunks) {
+  const int l = blockIdx.y;
+  const int e = threadIdx.x;
+  const int n0 = blockIdx.x * NC;
+  const int n1 = n0 + NC &lt; N ? n0 + NC : N;
+  const float* xp = x + (long long)l * N * E + e;
+
+  float m = -INFINITY;
+  float s = 0.0f;
+  for (int n = n0; n &lt; n1; ++n) {
+    const float v = xp[(long long)n * E];
+    const float mn = fmaxf(m, v);
+    s = s * __expf(m - mn) + __expf(v - mn);
+    m = mn;
+  }
+
+  const long long idx = ((long long)l * chunks + blockIdx.x) * E + e;
+  pm[idx] = m;
+  ps[idx] = s;
+}
+
+__global__ void lse_combine_kernel(const float* __restrict__ pm,
+                                   float* __restrict__ ps,
+                                   float* __restrict__ lse,
+                                   int L, int E, int chunks) {
+  const int idx = blockIdx.x * blockDim.x + threadIdx.x;
+  if (idx &gt;= L * E) return;
+  const int l = idx / E;
+  const int e = idx - l * E;
+
+  float m = -INFINITY;
+  for (int c = 0; c &lt; chunks; ++c)
+    m = fmaxf(m, pm[((long long)l * chunks + c) * E + e]);
+
+  float s = 0.0f;
+  for (int c = 0; c &lt; chunks; ++c) {
+    const long long o = ((long long)l * chunks + c) * E + e;
+    s += ps[o] * expf(pm[o] - m);
+  }
+  lse[idx] = m + logf(s);
+}
+
+__global__ void __launch_bounds__(256) attn_kernel(const float* __restrict__ qkv,
+                                                   const float* __restrict__ U,
+                                                   float* __restrict__ out,
+                                                   int L, int N, int H, int D,
+                                                   int E, int E3, float scale) {
+  const int n = blockIdx.x;
+  const int h = blockIdx.y;
+
+  const int LD = L * D;
+  const int LP = L + ((L % 32) == 0 ? 1 : 0);
+
+  extern __shared__ float smem[];
+  float* sQ  = smem;                    // L*D
+  float* sKT = sQ + LD;                 // D*LP, transposed K with padded stride
+  float* sV  = sKT + D * LP;            // L*D
+  float* sP  = sV + LD;                 // L*L
+
+  for (int i = threadIdx.x; i &lt; LD; i += blockDim.x) {
+    const int l = i / D;
+    const int d = i - l * D;
+    const float* base = qkv + (long long)((long long)l * N + n) * E3;
+    const float* ub   = U + (long long)l * E3;
+    const int hd = h * D + d;
+
+    sQ[i]            = (base[hd] - ub[hd]) * scale;
+    sKT[d * LP + l]  = base[E + hd] - ub[E + hd];
+    sV[i]            = base[2 * E + hd] - ub[2 * E + hd];
+  }
+  __syncthreads();
+
+  for (int i = threadIdx.x; i &lt; L * L; i += blockDim.x) {
+    const int l1 = i / L;
+    const int l2 = i - l1 * L;
+    const float* qr = sQ + l1 * D;
+    float acc = 0.0f;
+    #pragma unroll 4
+    for (int d = 0; d &lt; D; ++d) acc += qr[d] * sKT[d * LP + l2];
+    sP[i] = acc;
+  }
+  __syncthreads();
+
+  const int warp   = threadIdx.x &gt;&gt; 5;
+  const int lane   = threadIdx.x &amp; 31;
+  const int nwarps = (int)(blockDim.x &gt;&gt; 5);
+
+  for (int r = warp; r &lt; L; r += nwarps) {
+    float* row = sP + r * L;
+    float m = -INFINITY;
+    for (int c = lane; c &lt; L; c += 32) m = fmaxf(m, row[c]);
+    #pragma unroll
+    for (int off = 16; off &gt; 0; off &gt;&gt;= 1)
+      m = fmaxf(m, __shfl_xor_sync(FULL_MASK, m, off));
+
+    float s = 0.0f;
+    for (int c = lane; c &lt; L; c += 32) {
+      const float ev = __expf(row[c] - m);
+      row[c] = ev;
+      s += ev;
+    }
+    #pragma unroll
+    for (int off = 16; off &gt; 0; off &gt;&gt;= 1)
+      s += __shfl_xor_sync(FULL_MASK, s, off);
+
+    const float inv = 1.0f / s;
+    for (int c = lane; c &lt; L; c += 32) row[c] *= inv;
+  }
+  __syncthreads();
+
+  for (int i = threadIdx.x; i &lt; LD; i += blockDim.x) {
+    const int l1 = i / D;
+    const int d  = i - l1 * D;
+    const float* prow = sP + l1 * L;
+    float acc = 0.0f;
+    #pragma unroll 4
+    for (int l2 = 0; l2 &lt; L; ++l2) acc += prow[l2] * sV[l2 * D + d];
+    out[(long long)((long long)l1 * N + n) * E + h * D + d] = acc;
+  }
+}
+
+torch::Tensor fused_forward(torch::Tensor x,
+                            torch::Tensor in_proj_weight,
+                            torch::Tensor in_proj_bias,
+                            torch::Tensor out_proj_weight,
+                            torch::Tensor out_proj_bias,
+                            int64_t num_heads) {
+  auto xc = x.contiguous();
+  const long long L = xc.size(0);
+  const long long N = xc.size(1);
+  const long long E = xc.size(2);
+
+  TORCH_CHECK(xc.scalar_type() == torch::kFloat32, &quot;x must be float32&quot;);
+  TORCH_CHECK((int)(E % num_heads) == 0, &quot;embed_dim must be divisible by num_heads&quot;);
+
+  const int H = (int)num_heads;
+  const int D = (int)(E / num_heads);
+  const int Li = (int)L;
+  const int Ni = (int)N;
+  const int Ei = (int)E;
+  const int E3 = (int)(3 * E);
+
+  cudaStream_t stream = at::cuda::getCurrentCUDAStream();
+  auto opts = xc.options();
+
+  const int NC = Ni &lt; 32 ? Ni : 32;
+  const int chunks = (Ni + NC - 1) / NC;
+
+  auto pm = torch::empty({L * chunks * E}, opts);
+  auto ps = torch::empty({L * chunks * E}, opts);
+
+  lse_partial_kernel&lt;&lt;&lt;dim3((unsigned)chunks, (unsigned)L), (unsigned)Ei, 0, stream&gt;&gt;&gt;(
+      xc.data_ptr&lt;float&gt;(), pm.data_ptr&lt;float&gt;(), ps.data_ptr&lt;float&gt;(),
+      Li, Ni, Ei, NC, chunks);
+
+  auto lse = torch::empty({L, E}, opts);
+  const int total_lse = (int)(L * E);
+  lse_combine_kernel&lt;&lt;&lt;(total_lse + 255) / 256, 256, 0, stream&gt;&gt;&gt;(
+      pm.data_ptr&lt;float&gt;(), ps.data_ptr&lt;float&gt;(), lse.data_ptr&lt;float&gt;(),
+      Li, Ei, chunks);
+
+  auto x2  = xc.view({L * N, E});
+  auto qkv = at::addmm(in_proj_bias, x2, in_proj_weight.t());
+  auto U   = at::mm(lse, in_proj_weight.t());
+
+  auto attn = torch::empty({L * N, E}, opts);
+
+  const int LP = Li + ((Li % 32) == 0 ? 1 : 0);
+  const size_t smem = (size_t)(2 * Li * D + D * LP + Li * Li) * sizeof(float);
+
+  if (smem &gt; 48U * 1024U) {
+    static size_t maxcfg = 0;
+    if (smem &gt; maxcfg) {
+      cudaFuncSetAttribute(attn_kernel,
+                           cudaFuncAttributeMaxDynamicSharedMemorySize,
+                           (int)smem);
+      maxcfg = smem;
+    }
+  }
+
+  const float scale = 1.0f / sqrtf((float)D);
+  attn_kernel&lt;&lt;&lt;dim3((unsigned)Ni, (unsigned)H), 256, smem, stream&gt;&gt;&gt;(
+      qkv.data_ptr&lt;float&gt;(), U.data_ptr&lt;float&gt;(), attn.data_ptr&lt;float&gt;(),
+      Li, Ni, H, D, Ei, E3, scale);
+
+  auto out = at::addmm(at::add(out_proj_bias, 0.5), attn, out_proj_weight.t());
+  return out.view({L, N, E});
+}
+&quot;&quot;&quot;
+
+_ext = load_inline(
+    name=&quot;fused_logsoftmax_mha_v3&quot;,
+    cpp_sources=[_CPP_SRC],
+    cuda_sources=[_CUDA_SRC],
+    functions=[&quot;fused_forward&quot;],
+    extra_cflags=[&quot;-O3&quot;],
+    extra_cuda_cflags=[&quot;-O3&quot;],
+    verbose=False,
+)
+
+
+class ModelNew(nn.Module):
+    def __init__(self, embed_dim: int, num_heads: int, dropout: float = 0.0):
+        super().__init__()
+        self.log_softmax = nn.LogSoftmax(dim=1)
+        self.multihead_attn = nn.MultiheadAttention(embed_dim, num_heads, dropout=dropout)
+        self.num_heads = num_heads
+
+    def forward(self, x: torch.Tensor) -&gt; torch.Tensor:
+        mha = self.multihead_attn
+        return _ext.fused_forward(
+            x,
+            mha.in_proj_weight,
+            mha.in_proj_bias,
+            mha.out_proj.weight,
+            mha.out_proj.bias,
+            self.num_heads,
+        )
+</pre></details></div></article><article id="embedding-groupnorm"><div class="x">2.8x</div><div><h3>Embedding, concat and group norm</h3><p class="sub">256 sequences of 2048 tokens. 3.39&nbsp;ms to 1.19&nbsp;ms.</p><p>Looks up token embeddings, joins them to other features and applies a group norm.</p><p>The kernel reads the embeddings and the features where they are and writes the normalized result, without building the joined tensor first.</p><p class="lim">Limit: the fast version needs feature sizes that are multiples of 4. Other sizes run on a general version that we did not test.</p></div><div><pre>def forward(self, indices, x):
+    emb = self.embedding(indices)
+    x = torch.cat((emb, x), dim=-1)
+    x = F.group_norm(x, num_groups=self.num_groups)
+    return x</pre><details><summary>Read the kernel, 372 lines</summary><button type="button" class="copy">Copy kernel</button><pre>import torch
+import torch.nn as nn
+from torch.utils.cpp_extension import load_inline
+
+_CPP_SRC = r&quot;&quot;&quot;
+#include &lt;torch/extension.h&gt;
+torch::Tensor fused_forward(torch::Tensor indices, torch::Tensor x,
+                            torch::Tensor weight, int64_t num_groups);
+&quot;&quot;&quot;
+
+_CUDA_SRC = r&quot;&quot;&quot;
+#include &lt;torch/extension.h&gt;
+#include &lt;ATen/cuda/CUDAContext.h&gt;
+#include &lt;cuda_runtime.h&gt;
+#include &lt;algorithm&gt;
+#include &lt;cstdint&gt;
+
+#define FULLMASK 0xffffffffu
+
+__device__ __forceinline__ void st_cs(const float4* p, const float4 v) {
+    asm volatile(&quot;st.global.cs.v4.f32 [%0], {%1,%2,%3,%4};&quot;
+                 :: &quot;l&quot;(p), &quot;f&quot;(v.x), &quot;f&quot;(v.y), &quot;f&quot;(v.z), &quot;f&quot;(v.w) : &quot;memory&quot;);
+}
+
+__device__ __forceinline__ void warpred(float&amp; s, float&amp; q) {
+    #pragma unroll
+    for (int off = 16; off &gt; 0; off &gt;&gt;= 1) {
+        s += __shfl_down_sync(FULLMASK, s, off);
+        q += __shfl_down_sync(FULLMASK, q, off);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Fused: embedding gather + concat(-1) + GroupNorm.
+// torch.cat(emb, x, -1) -&gt; (B,S,D+C); F.group_norm on that 3-D tensor uses
+// dim1 (S) as channels, so group g of sample b owns tokens [g*cpg,(g+1)*cpg)
+// with ALL D+C features.  One block owns a whole group.  The two sources give
+// two linear regions (no warp divergence):
+//   E: cpg*D4 float4 gathered from the embedding table  (table stays in L2)
+//   X: cpg*C4 float4 read as ONE contiguous stream of x
+// Pass 1 accumulates sum/sum^2 (prefix of X is also cached in shared memory so
+// the normalising pass does not have to fetch it again), pass 2 writes.
+// ---------------------------------------------------------------------------
+__global__ void __launch_bounds__(1024, 1)
+k_main(const int64_t* __restrict__ idx,
+       const float4* __restrict__ emb4,
+       const float4* __restrict__ x4,
+       float4* __restrict__ out4,
+       const int items, const int S, const int D4, const int C4,
+       const int cpg, const int groups, const float inv_n, const float eps,
+       const int cache_f4)
+{
+    extern __shared__ float4 sxc[];
+    __shared__ float  sh_s[32];
+    __shared__ float  sh_q[32];
+    __shared__ float2 sh_mr;
+
+    const int step = (int)blockDim.x;
+    const int tid  = (int)threadIdx.x;
+    const int lane = tid &amp; 31;
+    const int warp = tid &gt;&gt; 5;
+    const int nw   = (int)(blockDim.x &gt;&gt; 5);
+    const int F4   = D4 + C4;
+    const int NE   = cpg * D4;
+    const int NX   = cpg * C4;
+    const int NC   = (cache_f4 &lt; NX) ? cache_f4 : NX;
+
+    for (int item = blockIdx.x; item &lt; items; item += gridDim.x) {
+        const int b = item / groups;
+        const int g = item - b * groups;
+        const long long tok0 = (long long)b * (long long)S + (long long)g * (long long)cpg;
+        const long long xb   = tok0 * (long long)C4;
+        const long long ob   = tok0 * (long long)F4;
+
+        float s = 0.f, q = 0.f;
+
+        /* ---- embedding region, pass 1 ---- */
+        {
+            const int fE = step % D4, tE = step / D4;
+            int e = tid, t = e / D4, f = e - t * D4;
+            #pragma unroll 2
+            for (; e &lt; NE; e += step) {
+                const long long r = idx[tok0 + t];
+                const float4 v = emb4[r * (long long)D4 + f];
+                s += v.x + v.y + v.z + v.w;
+                q += v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w;
+                f += fE; t += tE;
+                if (f &gt;= D4) { f -= D4; ++t; }
+            }
+        }
+        /* ---- x region, pass 1 (prefix cached in shared memory) ---- */
+        {
+            int e = tid;
+            #pragma unroll 2
+            for (; e &lt; NC; e += step) {
+                const float4 v = x4[xb + e];
+                sxc[e] = v;
+                s += v.x + v.y + v.z + v.w;
+                q += v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w;
+            }
+            #pragma unroll 2
+            for (; e &lt; NX; e += step) {
+                const float4 v = x4[xb + e];
+                s += v.x + v.y + v.z + v.w;
+                q += v.x * v.x + v.y * v.y + v.z * v.z + v.w * v.w;
+            }
+        }
+
+        warpred(s, q);
+        if (lane == 0) { sh_s[warp] = s; sh_q[warp] = q; }
+        __syncthreads();
+        if (warp == 0) {
+            float a = (lane &lt; nw) ? sh_s[lane] : 0.f;
+            float c = (lane &lt; nw) ? sh_q[lane] : 0.f;
+            #pragma unroll
+            for (int off = 16; off &gt; 0; off &gt;&gt;= 1) {
+                a += __shfl_down_sync(FULLMASK, a, off);
+                c += __shfl_down_sync(FULLMASK, c, off);
+            }
+            if (lane == 0) {
+                const float m = a * inv_n;
+                sh_mr.x = m;
+                sh_mr.y = rsqrtf(c * inv_n - m * m + eps);
+            }
+        }
+        __syncthreads();
+        const float mean = sh_mr.x;
+        const float rstd = sh_mr.y;
+
+        /* ---- embedding region, pass 2 ---- */
+        {
+            const int fE = step % D4, tE = step / D4;
+            int e = tid, t = e / D4, f = e - t * D4;
+            #pragma unroll 2
+            for (; e &lt; NE; e += step) {
+                const long long r = idx[tok0 + t];
+                const float4 v = emb4[r * (long long)D4 + f];
+                float4 o;
+                o.x = (v.x - mean) * rstd;
+                o.y = (v.y - mean) * rstd;
+                o.z = (v.z - mean) * rstd;
+                o.w = (v.w - mean) * rstd;
+                st_cs(&amp;out4[ob + t * (long long)F4 + f], o);
+                f += fE; t += tE;
+                if (f &gt;= D4) { f -= D4; ++t; }
+            }
+        }
+        /* ---- x region, pass 2 ---- */
+        {
+            const int fX = step % C4, tX = step / C4;
+            int e = tid, t = e / C4, f = e - t * C4;
+            #pragma unroll 2
+            for (; e &lt; NC; e += step) {
+                const float4 v = sxc[e];
+                float4 o;
+                o.x = (v.x - mean) * rstd;
+                o.y = (v.y - mean) * rstd;
+                o.z = (v.z - mean) * rstd;
+                o.w = (v.w - mean) * rstd;
+                st_cs(&amp;out4[ob + t * (long long)F4 + D4 + f], o);
+                f += fX; t += tX;
+                if (f &gt;= C4) { f -= C4; ++t; }
+            }
+            #pragma unroll 2
+            for (; e &lt; NX; e += step) {
+                const float4 v = x4[xb + e];
+                float4 o;
+                o.x = (v.x - mean) * rstd;
+                o.y = (v.y - mean) * rstd;
+                o.z = (v.z - mean) * rstd;
+                o.w = (v.w - mean) * rstd;
+                st_cs(&amp;out4[ob + t * (long long)F4 + D4 + f], o);
+                f += fX; t += tX;
+                if (f &gt;= C4) { f -= C4; ++t; }
+            }
+        }
+    }
+}
+
+// scalar fallback (embedding_dim or num_channels not a multiple of 4)
+__global__ void __launch_bounds__(1024, 1)
+k_scalar(const int64_t* __restrict__ idx,
+         const float* __restrict__ emb,
+         const float* __restrict__ x,
+         float* __restrict__ out,
+         const int items, const int S, const int D, const int C,
+         const int cpg, const int groups, const float inv_n, const float eps)
+{
+    __shared__ float  sh_s[32];
+    __shared__ float  sh_q[32];
+    __shared__ float2 sh_mr;
+
+    const int step = (int)blockDim.x;
+    const int tid  = (int)threadIdx.x;
+    const int lane = tid &amp; 31;
+    const int warp = tid &gt;&gt; 5;
+    const int nw   = (int)(blockDim.x &gt;&gt; 5);
+    const int F    = D + C;
+    const int NE   = cpg * D;
+    const int NX   = cpg * C;
+
+    for (int item = blockIdx.x; item &lt; items; item += gridDim.x) {
+        const int b = item / groups;
+        const int g = item - b * groups;
+        const long long tok0 = (long long)b * (long long)S + (long long)g * (long long)cpg;
+        const long long xb   = tok0 * (long long)C;
+        const long long ob   = tok0 * (long long)F;
+
+        float s = 0.f, q = 0.f;
+        {
+            const int fE = step % D, tE = step / D;
+            int e = tid, t = e / D, f = e - t * D;
+            #pragma unroll 2
+            for (; e &lt; NE; e += step) {
+                const float v = emb[(long long)idx[tok0 + t] * (long long)D + f];
+                s += v; q += v * v;
+                f += fE; t += tE; if (f &gt;= D) { f -= D; ++t; }
+            }
+        }
+        {
+            int e = tid;
+            #pragma unroll 2
+            for (; e &lt; NX; e += step) {
+                const float v = x[xb + e];
+                s += v; q += v * v;
+            }
+        }
+
+        warpred(s, q);
+        if (lane == 0) { sh_s[warp] = s; sh_q[warp] = q; }
+        __syncthreads();
+        if (warp == 0) {
+            float a = (lane &lt; nw) ? sh_s[lane] : 0.f;
+            float c = (lane &lt; nw) ? sh_q[lane] : 0.f;
+            #pragma unroll
+            for (int off = 16; off &gt; 0; off &gt;&gt;= 1) {
+                a += __shfl_down_sync(FULLMASK, a, off);
+                c += __shfl_down_sync(FULLMASK, c, off);
+            }
+            if (lane == 0) {
+                const float m = a * inv_n;
+                sh_mr.x = m;
+                sh_mr.y = rsqrtf(c * inv_n - m * m + eps);
+            }
+        }
+        __syncthreads();
+        const float mean = sh_mr.x;
+        const float rstd = sh_mr.y;
+
+        {
+            const int fE = step % D, tE = step / D;
+            int e = tid, t = e / D, f = e - t * D;
+            #pragma unroll 2
+            for (; e &lt; NE; e += step) {
+                const float v = emb[(long long)idx[tok0 + t] * (long long)D + f];
+                out[ob + t * (long long)F + f] = (v - mean) * rstd;
+                f += fE; t += tE; if (f &gt;= D) { f -= D; ++t; }
+            }
+        }
+        {
+            const int fX = step % C, tX = step / C;
+            int e = tid, t = e / C, f = e - t * C;
+            #pragma unroll 2
+            for (; e &lt; NX; e += step) {
+                const float v = x[xb + e];
+                out[ob + t * (long long)F + D + f] = (v - mean) * rstd;
+                f += fX; t += tX; if (f &gt;= C) { f -= C; ++t; }
+            }
+        }
+    }
+}
+
+torch::Tensor fused_forward(torch::Tensor indices, torch::Tensor x,
+                            torch::Tensor weight, int64_t num_groups) {
+    torch::Tensor ic = indices.contiguous();
+    torch::Tensor xc = x.contiguous();
+    torch::Tensor wc = weight.contiguous();
+    if (ic.scalar_type() != at::kLong) ic = ic.to(at::kLong);
+
+    const at::ScalarType in_type = xc.scalar_type();
+    if (in_type != at::kFloat) xc = xc.to(at::kFloat);
+    if (wc.scalar_type() != at::kFloat) wc = wc.to(at::kFloat);
+    TORCH_CHECK(xc.scalar_type() == at::kFloat, &quot;x must be float&quot;);
+    TORCH_CHECK(wc.scalar_type() == at::kFloat, &quot;weight must be float&quot;);
+    TORCH_CHECK(xc.dim() == 3, &quot;x must be (B, S, C)&quot;);
+    TORCH_CHECK(ic.dim() == 2, &quot;indices must be (B, S)&quot;);
+
+    const int64_t B = xc.size(0), S = xc.size(1), C = xc.size(2), D = wc.size(1);
+    TORCH_CHECK(ic.size(0) == B &amp;&amp; ic.size(1) == S, &quot;indices / x shape mismatch&quot;);
+    TORCH_CHECK(num_groups &gt; 0, &quot;num_groups must be positive&quot;);
+    TORCH_CHECK(S % num_groups == 0, &quot;S must be divisible by num_groups&quot;);
+
+    const int64_t cpg   = S / num_groups;
+    const int64_t F     = D + C;
+    const int64_t items = B * num_groups;
+
+    torch::Tensor out = torch::empty({B, S, D + C}, xc.options());
+
+    cudaDeviceProp const* props = at::cuda::getCurrentDeviceProperties();
+    int grid = (int)std::min&lt;int64_t&gt;(items, (int64_t)props-&gt;multiProcessorCount);
+    if (grid &lt; 1) grid = 1;
+
+    const float inv_n = 1.0f / (float)(cpg * F);
+    const float eps   = 1e-5f;
+    cudaStream_t stream = at::cuda::getCurrentCUDAStream();
+
+    const bool aligned =
+        ((reinterpret_cast&lt;uintptr_t&gt;(wc.data_ptr&lt;float&gt;()) &amp; 15u) == 0) &amp;&amp;
+        ((reinterpret_cast&lt;uintptr_t&gt;(xc.data_ptr&lt;float&gt;()) &amp; 15u) == 0) &amp;&amp;
+        ((reinterpret_cast&lt;uintptr_t&gt;(out.data_ptr&lt;float&gt;()) &amp; 15u) == 0);
+
+    if (aligned &amp;&amp; (D % 4 == 0) &amp;&amp; (C % 4 == 0)) {
+        const int64_t D4 = D / 4, C4 = C / 4, F4 = D4 + C4;
+        const int64_t nx     = cpg * C4;
+        const int64_t total4 = cpg * F4;
+        int block = 1024;
+        while (block &gt; 32 &amp;&amp; total4 &lt; block) block &gt;&gt;= 1;
+
+        int64_t cap = (int64_t)props-&gt;sharedMemPerBlockOptin - 2048;
+        if (cap &lt; 0) cap = 0;
+        cap = std::min&lt;int64_t&gt;(cap, nx * 16);
+        const int cache_f4 = (int)(cap / 16);
+        const size_t smem  = (size_t)cache_f4 * 16;
+
+        static bool attr_done = false;
+        if (!attr_done) {
+            cudaFuncSetAttribute((const void*)k_main,
+                                 cudaFuncAttributeMaxDynamicSharedMemorySize,
+                                 (int)((int64_t)props-&gt;sharedMemPerBlockOptin - 2048));
+            attr_done = true;
+        }
+        k_main&lt;&lt;&lt;grid, block, smem, stream&gt;&gt;&gt;(
+            ic.data_ptr&lt;int64_t&gt;(),
+            reinterpret_cast&lt;const float4*&gt;(wc.data_ptr&lt;float&gt;()),
+            reinterpret_cast&lt;const float4*&gt;(xc.data_ptr&lt;float&gt;()),
+            reinterpret_cast&lt;float4*&gt;(out.data_ptr&lt;float&gt;()),
+            (int)items, (int)S, (int)D4, (int)C4, (int)cpg, (int)num_groups,
+            inv_n, eps, cache_f4);
+    } else {
+        const int64_t total = cpg * F;
+        int block = 1024;
+        while (block &gt; 32 &amp;&amp; total &lt; block) block &gt;&gt;= 1;
+        k_scalar&lt;&lt;&lt;grid, block, 0, stream&gt;&gt;&gt;(
+            ic.data_ptr&lt;int64_t&gt;(), wc.data_ptr&lt;float&gt;(), xc.data_ptr&lt;float&gt;(),
+            out.data_ptr&lt;float&gt;(), (int)items, (int)S, (int)D, (int)C,
+            (int)cpg, (int)num_groups, inv_n, eps);
+    }
+
+    if (in_type != at::kFloat) out = out.to(in_type);
+    return out;
+}
+&quot;&quot;&quot;
+
+_ext = load_inline(
+    name=&quot;fused_gather_groupnorm_v5&quot;,
+    cpp_sources=_CPP_SRC,
+    cuda_sources=_CUDA_SRC,
+    functions=[&quot;fused_forward&quot;],
+    extra_cuda_cflags=[&quot;-O3&quot;],
+    verbose=False,
+)
+
+
+class ModelNew(nn.Module):
+    def __init__(self, num_embeddings, embedding_dim, num_groups, num_channels):
+        super().__init__()
+        self.embedding = nn.Embedding(num_embeddings, embedding_dim)
+        self.num_groups = num_groups
+        self.num_channels = num_channels
+
+    def forward(self, indices, x):
+        return _ext.fused_forward(indices, x, self.embedding.weight, self.num_groups)
+</pre></details></div></article></div></section>
+<section class="band all"><div class="in"><h2>How we checked them</h2><dl class="checks"><dt>Selection</dt><dd>We picked these eight to show different kinds of work. Other modules gain less, and some get no kernel. LSTMs, for example, already run on NVIDIA&#x27;s own library and leave little to gain.</dd><dt>Output</dt><dd>Same result as the original on six sets of random inputs. Three of them are new data that the agent never saw. Tolerance: relative 1e-4, absolute 1e-5.</dd><dt>Batch size</dt><dd>Same result with other batch sizes.</dd><dt>Speed</dt><dd>Timed twice on an NVIDIA L40S against PyTorch in its default mode. We show the lower of the two speedups.</dd><dt>Build</dt><dd>Compiles in under five minutes, with no try/except that could hide a failure.</dd><dt>Not covered</dt><dd>We have not compared against torch.compile, other GPUs or training. These are public benchmark modules; no customer model is included.</dd></dl></div></section></main>
+<footer class="band"><div class="in"><p>The times are from the first measurement. The speedup is the lower of two, so it can be a little below the ratio of the times shown.</p><p>PyTorch modules from <a href="https://huggingface.co/datasets/BytedTsinghua-SIA/CUDA-Agent-Ops-6K">CUDA-Agent-Ops-6K</a> by BytedTsinghua-SIA, under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p></div></footer>
+<script>{for(const b of document.querySelectorAll('.copy'))b.addEventListener('click',async()=>{let t='Copied';try{await navigator.clipboard.writeText(b.nextElementSibling.textContent)}catch{t='Copy failed'}b.textContent=t;setTimeout(()=>b.textContent='Copy kernel',1600)})}</script>
+</body></html>
